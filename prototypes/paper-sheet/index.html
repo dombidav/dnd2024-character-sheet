@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            name="description"
+            content="An interactive design study for a tabletop character sheet."
+        />
+        <title>Paper Character Sheet · Design PoC</title>
+        <link rel="stylesheet" href="sheet.css" />
+        <script src="sheet.js" defer></script>
+    </head>
+    <body>
+        <header class="workbench">
+            <div class="workbench-inner">
+                <div class="wordmark">
+                    <span class="sigil" aria-hidden="true">✧</span> Paper
+                    Character Sheet
+                </div>
+                <div class="preview-tools">
+                    <label class="width-picker">
+                        <span>Sheet width</span>
+                        <select id="sheet-width" aria-label="Sheet width">
+                            <option value="fit">Auto</option>
+                            <option value="1300">1300 px</option>
+                            <option value="760">760 px</option>
+                            <option value="350">350 px</option>
+                        </select>
+                    </label>
+                    <div
+                        class="theme-picker"
+                        role="group"
+                        aria-label="Color theme"
+                    >
+                        <button
+                            type="button"
+                            data-theme-choice="light"
+                            aria-pressed="true"
+                        >
+                            <span aria-hidden="true">☼</span> Light
+                        </button>
+                        <button
+                            type="button"
+                            data-theme-choice="dark"
+                            aria-pressed="false"
+                        >
+                            <span aria-hidden="true">☾</span> Dark
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="folio" id="folio">
+            <div class="paper">
+                <header class="character-header">
+                    <div class="identity">
+                        <div class="portrait-frame">
+                            <img
+                                src="assets/liora-vale.png"
+                                width="95"
+                                height="101"
+                                alt="Painted portrait of Liora Vale"
+                            />
+                        </div>
+                        <div class="identity-copy">
+                            <p class="eyebrow">Character name</p>
+                            <h1 id="character-name">Liora Vale</h1>
+                            <label class="name-edit" hidden>
+                                <span class="sr-only">Character name</span>
+                                <input
+                                    id="edit-name"
+                                    value="Liora Vale"
+                                    maxlength="56"
+                                />
+                            </label>
+                            <p class="archetype">
+                                Ranger <span aria-hidden="true">/</span> Gloom
+                                Stalker
+                            </p>
+                            <dl class="identity-facts">
+                                <div>
+                                    <dt>Species</dt>
+                                    <dd>High Elf</dd>
+                                </div>
+                                <div>
+                                    <dt>Background</dt>
+                                    <dd>Wayfarer</dd>
+                                </div>
+                                <div>
+                                    <dt>Level</dt>
+                                    <dd>7</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    </div>
+                    <div class="vitals">
+                        <div class="ac-stat">
+                            <div class="shield-face">
+                                <span class="ac-value">16</span>
+                                <span class="eyebrow">Armor class</span>
+                            </div>
+                        </div>
+                        <section class="hp-card" aria-labelledby="hp-title">
+                            <div class="vital-heading">
+                                <h2 id="hp-title">Hit points</h2>
+                                <span aria-hidden="true">✦</span>
+                            </div>
+                            <div class="hp-controls">
+                                <button
+                                    class="compact"
+                                    type="button"
+                                    data-hp-step="-1"
+                                    aria-label="Decrease hit points"
+                                >
+                                    −
+                                </button>
+                                <label class="hp-value"
+                                    ><span class="sr-only"
+                                        >Current hit points</span
+                                    ><input
+                                        id="hp"
+                                        type="number"
+                                        min="0"
+                                        max="58"
+                                        value="49"
+                                        inputmode="numeric"
+                                /></label>
+                                <span class="hp-max">/ 58</span>
+                                <button
+                                    class="compact"
+                                    type="button"
+                                    data-hp-step="1"
+                                    aria-label="Increase hit points"
+                                >
+                                    +
+                                </button>
+                            </div>
+                            <progress
+                                id="hp-meter"
+                                aria-label="Hit points remaining"
+                                value="49"
+                                max="58"
+                            >
+                                49 of 58
+                            </progress>
+                        </section>
+                        <section
+                            class="hp-card temp-card"
+                            aria-labelledby="temp-title"
+                        >
+                            <div class="vital-heading">
+                                <h2 id="temp-title">Temp HP</h2>
+                            </div>
+                            <input
+                                id="temp-hp"
+                                aria-label="Temporary hit points"
+                                type="number"
+                                min="0"
+                                value="0"
+                                inputmode="numeric"
+                            />
+                        </section>
+                    </div>
+                </header>
+
+                <div class="sheet-navigation">
+                    <div
+                        class="tabs"
+                        role="tablist"
+                        aria-label="Character sheet"
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-character"
+                            aria-controls="character"
+                            aria-selected="true"
+                        >
+                            Character
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-spells"
+                            aria-controls="spells"
+                            aria-selected="false"
+                            tabindex="-1"
+                        >
+                            Spells
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-inventory"
+                            aria-controls="inventory"
+                            aria-selected="false"
+                            tabindex="-1"
+                        >
+                            Inventory
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-details"
+                            aria-controls="details"
+                            aria-selected="false"
+                            tabindex="-1"
+                        >
+                            Details
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        id="mode"
+                        class="mode-toggle"
+                        aria-pressed="false"
+                    >
+                        <span class="mode-dot" aria-hidden="true"></span>
+                        <span data-mode-label>Play mode</span>
+                    </button>
+                </div>
+
+                <section
+                    class="sheet-view"
+                    id="character"
+                    role="tabpanel"
+                    aria-labelledby="tab-character"
+                    tabindex="0"
+                >
+                    <div class="character-grid">
+                        <div class="column abilities-column">
+                            <div class="section-heading">
+                                <h2>Ability scores</h2>
+                                <div class="proficiency">
+                                    <span>Proficiency</span><strong>+3</strong>
+                                </div>
+                            </div>
+                            <div class="ability-grid" id="abilities"></div>
+                            <section class="panel training">
+                                <h3>Training &amp; proficiencies</h3>
+                                <dl class="short-facts">
+                                    <div>
+                                        <dt>Armor</dt>
+                                        <dd>Light, medium, shields</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Weapons</dt>
+                                        <dd>Simple, martial</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Tools</dt>
+                                        <dd>Thieves' tools</dd>
+                                    </div>
+                                </dl>
+                            </section>
+                        </div>
+
+                        <div class="column combat-column">
+                            <div class="section-heading"><h2>Combat</h2></div>
+                            <div class="combat-stats">
+                                <div>
+                                    <span class="eyebrow">Initiative</span
+                                    ><button
+                                        type="button"
+                                        data-roll="Initiative|3"
+                                    >
+                                        +3
+                                    </button>
+                                </div>
+                                <div>
+                                    <span class="eyebrow">Speed</span
+                                    ><strong>30 <small>ft</small></strong>
+                                </div>
+                                <div>
+                                    <span class="eyebrow">Size</span
+                                    ><strong>M</strong>
+                                </div>
+                                <div>
+                                    <span class="eyebrow"
+                                        >Passive Perception</span
+                                    ><strong>16</strong>
+                                </div>
+                            </div>
+
+                            <details class="panel" open>
+                                <summary>
+                                    <span
+                                        class="chapter-mark"
+                                        aria-hidden="true"
+                                        >✦</span
+                                    >
+                                    Weapons &amp; cantrips
+                                </summary>
+                                <div class="action-list">
+                                    <div class="action-key" aria-hidden="true">
+                                        <span>Name</span><span>Attack</span
+                                        ><span>Damage</span>
+                                    </div>
+                                    <div class="action-row">
+                                        <button
+                                            type="button"
+                                            class="text-button"
+                                            data-entry="longbow"
+                                        >
+                                            <strong>Longbow</strong
+                                            ><small>Range 150/600 ft</small>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="roll-chip"
+                                            data-roll="Longbow attack|8"
+                                            aria-label="Roll Longbow attack"
+                                        >
+                                            +8
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="damage-chip"
+                                            data-damage="Longbow damage|8|3"
+                                        >
+                                            1d8 + 3<small>Piercing</small>
+                                        </button>
+                                    </div>
+                                    <div class="action-row">
+                                        <button
+                                            type="button"
+                                            class="text-button"
+                                            data-entry="shortsword"
+                                        >
+                                            <strong>Shortsword</strong
+                                            ><small>Reach 5 ft</small>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="roll-chip"
+                                            data-roll="Shortsword attack|6"
+                                            aria-label="Roll Shortsword attack"
+                                        >
+                                            +6
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="damage-chip"
+                                            data-damage="Shortsword damage|6|3"
+                                        >
+                                            1d6 + 3<small>Piercing</small>
+                                        </button>
+                                    </div>
+                                    <div class="action-row">
+                                        <button
+                                            type="button"
+                                            class="text-button"
+                                            data-entry="fire-bolt"
+                                        >
+                                            <strong>Fire Bolt</strong
+                                            ><small>Range 120 ft</small>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="roll-chip"
+                                            data-roll="Fire Bolt attack|4"
+                                            aria-label="Roll Fire Bolt attack"
+                                        >
+                                            +4
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="damage-chip"
+                                            data-damage="Fire Bolt damage|10|0|2"
+                                        >
+                                            2d10<small>Fire</small>
+                                        </button>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <section class="panel recovery">
+                                <h3>Recovery &amp; conditions</h3>
+                                <div class="recovery-row">
+                                    <div>
+                                        <strong>Hit dice</strong
+                                        ><span class="muted">d10</span>
+                                    </div>
+                                    <div
+                                        class="pip-group"
+                                        id="hit-dice"
+                                        role="group"
+                                        aria-label="Available hit dice"
+                                    ></div>
+                                </div>
+                                <div class="recovery-row death-row">
+                                    <strong>Death saves</strong>
+                                    <div class="death-groups">
+                                        <div
+                                            class="pip-group"
+                                            id="saves"
+                                            role="group"
+                                            aria-label="Death save successes"
+                                        ></div>
+                                        <div
+                                            class="pip-group"
+                                            id="failures"
+                                            role="group"
+                                            aria-label="Death save failures"
+                                        ></div>
+                                    </div>
+                                </div>
+                                <div class="recovery-actions">
+                                    <button
+                                        class="outline"
+                                        type="button"
+                                        data-entry="short-rest"
+                                    >
+                                        Short Rest
+                                    </button>
+                                    <button
+                                        class="outline"
+                                        type="button"
+                                        data-entry="long-rest"
+                                    >
+                                        Long Rest
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+
+                        <div class="column features-column">
+                            <div class="section-heading">
+                                <h2>Features &amp; traits</h2>
+                            </div>
+                            <button
+                                class="inspiration"
+                                id="inspiration"
+                                type="button"
+                                aria-pressed="true"
+                            >
+                                <span class="inspiration-gem" aria-hidden="true"
+                                    >✦</span
+                                >
+                                <span
+                                    ><strong>Heroic Inspiration</strong
+                                    ><small data-inspiration-label
+                                        >Available</small
+                                    ></span
+                                >
+                            </button>
+                            <details class="panel" open>
+                                <summary>Class features</summary>
+                                <div class="feature-list">
+                                    <button
+                                        class="feature-link"
+                                        type="button"
+                                        data-entry="favored-enemy"
+                                    >
+                                        <strong>Favored Enemy</strong
+                                        ><small>2 / 3 free casts</small>
+                                    </button>
+                                    <button
+                                        class="feature-link"
+                                        type="button"
+                                        data-entry="dread-ambusher"
+                                    >
+                                        <strong>Dread Ambusher</strong
+                                        ><small>Gloom Stalker</small>
+                                    </button>
+                                    <button
+                                        class="feature-link"
+                                        type="button"
+                                        data-entry="extra-attack"
+                                    >
+                                        <strong>Extra Attack</strong
+                                        ><small>Ranger · Level 5</small>
+                                    </button>
+                                </div>
+                            </details>
+                            <details class="panel" open>
+                                <summary>Species traits</summary>
+                                <div class="feature-list">
+                                    <button
+                                        class="feature-link"
+                                        type="button"
+                                        data-entry="darkvision"
+                                    >
+                                        <strong>Darkvision</strong
+                                        ><small>60 ft</small>
+                                    </button>
+                                    <button
+                                        class="feature-link"
+                                        type="button"
+                                        data-entry="fey-ancestry"
+                                    >
+                                        <strong>Fey Ancestry</strong
+                                        ><small>High Elf</small>
+                                    </button>
+                                </div>
+                            </details>
+                            <details class="panel" open>
+                                <summary>Feats</summary>
+                                <div class="feature-list">
+                                    <button
+                                        class="feature-link"
+                                        type="button"
+                                        data-entry="lucky"
+                                    >
+                                        <strong>Lucky</strong
+                                        ><small>Wayfarer · Origin feat</small>
+                                    </button>
+                                    <button
+                                        class="feature-link"
+                                        type="button"
+                                        data-entry="sharpshooter"
+                                    >
+                                        <strong>Sharpshooter</strong
+                                        ><small>General feat</small>
+                                    </button>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    class="sheet-view"
+                    id="spells"
+                    role="tabpanel"
+                    aria-labelledby="tab-spells"
+                    tabindex="0"
+                    hidden
+                >
+                    <div class="secondary-grid">
+                        <div class="column">
+                            <div class="section-heading">
+                                <h2>Spellcasting</h2>
+                            </div>
+                            <section class="panel spell-summary">
+                                <div>
+                                    <span class="eyebrow">Ability</span
+                                    ><strong>Wisdom</strong>
+                                </div>
+                                <div>
+                                    <span class="eyebrow">Attack bonus</span
+                                    ><strong>+6</strong>
+                                </div>
+                                <div>
+                                    <span class="eyebrow">Save DC</span
+                                    ><strong>14</strong>
+                                </div>
+                            </section>
+                            <section class="panel slots">
+                                <h3>Spell slots</h3>
+                                <div class="recovery-row">
+                                    <div>
+                                        <strong>Level 1</strong
+                                        ><small data-slot-count="1"
+                                            >3 / 4</small
+                                        >
+                                    </div>
+                                    <div
+                                        class="pip-group"
+                                        id="slots-1"
+                                        role="group"
+                                        aria-label="Level 1 spell slots"
+                                    ></div>
+                                </div>
+                                <div class="recovery-row">
+                                    <div>
+                                        <strong>Level 2</strong
+                                        ><small data-slot-count="2"
+                                            >2 / 3</small
+                                        >
+                                    </div>
+                                    <div
+                                        class="pip-group"
+                                        id="slots-2"
+                                        role="group"
+                                        aria-label="Level 2 spell slots"
+                                    ></div>
+                                </div>
+                            </section>
+                            <button
+                                type="button"
+                                id="concentration"
+                                class="inspiration"
+                                aria-pressed="true"
+                            >
+                                <span class="inspiration-gem" aria-hidden="true"
+                                    >✧</span
+                                >
+                                <span
+                                    ><strong>Concentration</strong
+                                    ><small data-concentration-label
+                                        >Hunter's Mark</small
+                                    ></span
+                                >
+                            </button>
+                        </div>
+                        <div class="column">
+                            <div class="section-heading">
+                                <h2>Cantrips &amp; prepared spells</h2>
+                            </div>
+                            <section class="panel collection">
+                                <div class="collection-tools">
+                                    <label class="search-field"
+                                        ><span class="sr-only"
+                                            >Search spells</span
+                                        ><input
+                                            id="spell-search"
+                                            type="search"
+                                            placeholder="Search spells"
+                                    /></label>
+                                    <label
+                                        ><span class="sr-only">Spell level</span
+                                        ><select id="spell-filter">
+                                            <option value="all">
+                                                All levels
+                                            </option>
+                                            <option value="0">Cantrips</option>
+                                            <option value="1">Level 1</option>
+                                            <option value="2">Level 2</option>
+                                        </select></label
+                                    >
+                                </div>
+                                <div id="spell-list"></div>
+                                <p id="no-spells" class="empty" hidden>
+                                    No matching spells.
+                                </p>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    class="sheet-view"
+                    id="inventory"
+                    role="tabpanel"
+                    aria-labelledby="tab-inventory"
+                    tabindex="0"
+                    hidden
+                >
+                    <div class="secondary-grid">
+                        <div class="column">
+                            <div class="section-heading">
+                                <h2>Carried gear</h2>
+                            </div>
+                            <section class="panel pack-summary">
+                                <h3>Encumbrance</h3>
+                                <p class="pack-weight">
+                                    <strong>46</strong><span>/ 150 lb</span>
+                                </p>
+                                <progress
+                                    aria-label="Carried weight"
+                                    max="150"
+                                    value="46"
+                                >
+                                    46 of 150 lb
+                                </progress>
+                            </section>
+                            <section class="panel coins">
+                                <h3>Coins</h3>
+                                <dl>
+                                    <div>
+                                        <dt>CP</dt>
+                                        <dd>12</dd>
+                                    </div>
+                                    <div>
+                                        <dt>SP</dt>
+                                        <dd>8</dd>
+                                    </div>
+                                    <div>
+                                        <dt>EP</dt>
+                                        <dd>0</dd>
+                                    </div>
+                                    <div>
+                                        <dt>GP</dt>
+                                        <dd>62</dd>
+                                    </div>
+                                    <div>
+                                        <dt>PP</dt>
+                                        <dd>1</dd>
+                                    </div>
+                                </dl>
+                            </section>
+                            <section class="panel pack-summary">
+                                <h3>Attunement</h3>
+                                <p class="pack-weight">
+                                    <strong>1</strong><span>/ 3 items</span>
+                                </p>
+                            </section>
+                        </div>
+                        <div class="column">
+                            <div class="section-heading">
+                                <h2>Equipment</h2>
+                            </div>
+                            <section class="panel collection">
+                                <div class="collection-tools">
+                                    <label class="search-field"
+                                        ><span class="sr-only"
+                                            >Search equipment</span
+                                        ><input
+                                            id="item-search"
+                                            type="search"
+                                            placeholder="Search equipment"
+                                    /></label>
+                                    <label
+                                        ><span class="sr-only"
+                                            >Equipment category</span
+                                        ><select id="item-filter">
+                                            <option value="all">
+                                                All items
+                                            </option>
+                                            <option value="weapon">
+                                                Weapons
+                                            </option>
+                                            <option value="armor">Armor</option>
+                                            <option value="gear">Gear</option>
+                                            <option value="consumable">
+                                                Consumables
+                                            </option>
+                                        </select></label
+                                    >
+                                </div>
+                                <div id="item-list"></div>
+                                <p id="no-items" class="empty" hidden>
+                                    No matching items.
+                                </p>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    class="sheet-view"
+                    id="details"
+                    role="tabpanel"
+                    aria-labelledby="tab-details"
+                    tabindex="0"
+                    hidden
+                >
+                    <div class="secondary-grid">
+                        <div class="column">
+                            <div class="section-heading">
+                                <h2>Character record</h2>
+                            </div>
+                            <section class="panel record">
+                                <h3>Appearance</h3>
+                                <img
+                                    src="assets/liora-vale.png"
+                                    width="320"
+                                    height="320"
+                                    loading="lazy"
+                                    alt="Liora Vale in a forest-green cloak"
+                                />
+                                <p>
+                                    Auburn hair, bronze clasp, and a cloak
+                                    weathered by long nights on the road.
+                                </p>
+                                <dl class="short-facts">
+                                    <div>
+                                        <dt>Alignment</dt>
+                                        <dd>Neutral Good</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Languages</dt>
+                                        <dd>Common, Elvish, Sylvan</dd>
+                                    </div>
+                                </dl>
+                            </section>
+                        </div>
+                        <div class="column">
+                            <div class="section-heading">
+                                <h2>Backstory &amp; personality</h2>
+                            </div>
+                            <section class="panel prose">
+                                <h3>The old border road</h3>
+                                <p>
+                                    Liora learned to read tracks along the old
+                                    border road, guiding travelers through
+                                    passes that vanished under snow. She keeps a
+                                    list of the people she brings home safely,
+                                    and always leaves an empty line for the next
+                                    name.
+                                </p>
+                                <dl class="short-facts">
+                                    <div>
+                                        <dt>Ideal</dt>
+                                        <dd>
+                                            A road belongs to everyone who walks
+                                            it.
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt>Bond</dt>
+                                        <dd>
+                                            A brass pin from the guide who
+                                            taught her to find north by the
+                                            stars.
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt>Flaw</dt>
+                                        <dd>
+                                            She will follow a trail long after
+                                            wiser people would turn back.
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </section>
+                            <section class="panel prose">
+                                <h3>Notes</h3>
+                                <label class="sr-only" for="notes"
+                                    >Character notes</label
+                                >
+                                <textarea id="notes" rows="4">
+Ask the ferryman about the lanterns on the north bank.</textarea>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+                <footer class="paper-end" aria-hidden="true">
+                    <span>✦</span>
+                </footer>
+            </div>
+        </main>
+
+        <dialog id="entry-dialog" aria-labelledby="dialog-title">
+            <div class="dialog-header">
+                <div>
+                    <p class="eyebrow" id="dialog-type"></p>
+                    <h2 id="dialog-title"></h2>
+                </div>
+                <form method="dialog">
+                    <button
+                        class="compact"
+                        aria-label="Close details"
+                        autofocus
+                    >
+                        ×
+                    </button>
+                </form>
+            </div>
+            <p id="dialog-description"></p>
+            <div class="dialog-actions" id="dialog-actions"></div>
+        </dialog>
+        <div
+            id="feedback"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+        ></div>
+    </body>
+</html>

@@ -1,0 +1,12 @@
+<nav class="paper-nav" aria-label="Character sheet views" {{#unless canReadStats}}hidden{{/unless}}>
+    <div class="paper-view-links">
+        {{#each views}}
+            <button type="button" data-action="paperView" data-view="{{id}}"{{#if isActive}} aria-current="page"{{/if}}>{{label}}</button>
+        {{/each}}
+    </div>
+    {{#if canEdit}}
+        <button type="button" class="paper-mode-button" data-action="paperMode" aria-pressed="{{isEditing}}">
+            {{#if isEditing}}Edit mode{{else}}Play mode{{/if}}
+        </button>
+    {{/if}}
+</nav>

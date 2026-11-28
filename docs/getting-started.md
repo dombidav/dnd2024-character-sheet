@@ -44,15 +44,14 @@ This example only constructs the facade. Its explicit registration and initial c
 
 Copy the **contents** of `dist/module` into `<Foundry user data>/Data/modules/<module-id>`. The resulting layout must contain `Data/modules/<module-id>/module.json`, with `scripts/main.js` below it. Restart Foundry as needed, open a D&D 5e world, and enable the module under Manage Modules.
 
-The example displays **Hello World!** at `ready`. Its visible settings are:
+Choose **Paper Character Sheet** from the sheet configuration of a character actor. The visible module settings are listed below.
 
 | Key | Scope | Default | UI |
 | --- | --- | --- | --- |
 | `isVerbose` | `client` | `false` | Verbose mode checkbox |
-| `testChoice` | `world` | `'first'` | First / Second / Third dropdown |
-| `testInteger` | `world` | `5` | Slider from 0 to 10, step 1 |
+| `theme` | `client` | `'paper'` | Parchment / Dark dropdown |
 
-When verbose mode is enabled, the ready handler logs both test values with the module prefix. Browser console filters must also allow debug messages. The numeric range describes the UI; the facade's numeric validation checks finite numbers, not integer/range membership.
+See the [PoC guide](paper-sheet-poc.md) for live validation.
 
 ## Iterate
 

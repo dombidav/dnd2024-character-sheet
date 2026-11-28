@@ -4,18 +4,16 @@ import { type SettingsValuesOf } from '@template/foundry-core';
 
 /** Compile the module's setting value contracts without reading Foundry settings at runtime. */
 function verifySettingTypes(): void {
-    expectTypeOf(settings.get('testChoice')).toEqualTypeOf<
-        'first' | 'second' | 'third'
+    expectTypeOf(settings.get('theme')).toEqualTypeOf<'paper' | 'dark'>();
+    expectTypeOf(settings.get('isVerbose')).toEqualTypeOf<boolean>();
+    expectTypeOf<SettingsValuesOf<typeof settings>['theme']>().toEqualTypeOf<
+        'paper' | 'dark'
     >();
-    expectTypeOf(settings.get('testInteger')).toEqualTypeOf<number>();
-    expectTypeOf<
-        SettingsValuesOf<typeof settings>['testChoice']
-    >().toEqualTypeOf<'first' | 'second' | 'third'>();
-    settings.set('testChoice', 'second');
+    settings.set('theme', 'dark');
     // @ts-expect-error Only declared choices can be assigned.
-    settings.set('testChoice', 'fourth');
+    settings.set('theme', 'unknown');
 }
 
-it('infers the example choice union without literal assertions or explicit generic arguments', () => {
+it('infers the theme choice union without literal assertions or explicit generic arguments', () => {
     expectTypeOf(verifySettingTypes).returns.toEqualTypeOf<void>();
 });

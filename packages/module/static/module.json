@@ -1,10 +1,22 @@
 {
-  "id": "foundry-module-template",
-  "title": "Foundry Module Template",
-  "description": "A minimal, performance-first D&D 5e module template for Foundry VTT v14.",
-  "authors": [{ "name": "Module Author" }],
-  "version": "0.0.0",
-  "compatibility": { "minimum": "14", "verified": "14", "maximum": "14" },
-  "relationships": { "systems": [{ "id": "dnd5e", "type": "system" }] },
-  "esmodules": ["scripts/main.js"]
+    "id": "paper-character-sheet",
+    "title": "Paper Character Sheet",
+    "description": "A responsive D&D 5e character sheet for Foundry VTT.",
+    "version": "0.0.0",
+    "compatibility": {
+        "minimum": "14.369",
+        "verified": "14.370",
+        "maximum": "14"
+    },
+    "relationships": {
+        "systems": [
+            {
+                "id": "dnd5e",
+                "type": "system",
+                "compatibility": { "minimum": "6.0.6", "verified": "6.1.1" }
+            }
+        ]
+    },
+    "esmodules": ["scripts/main.js"],
+    "styles": ["styles/paper-sheet.css"]
 }

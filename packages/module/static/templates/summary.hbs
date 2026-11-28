@@ -1,0 +1,37 @@
+<header class="paper-summary">
+    <img class="paper-portrait" src="{{img}}" alt="">
+    <div class="paper-identity">
+        {{#if canEditName}}
+            <label class="paper-caption">
+                Character name
+                <input type="text" value="{{name}}" data-paper-field="name">
+            </label>
+        {{else}}
+            <h1>{{name}}</h1>
+        {{/if}}
+        {{#if canReadStats}}<span class="paper-caption">Level {{level}}{{#if hasInspiration}} · Inspired{{/if}}</span>{{/if}}
+    </div>
+    {{#if canReadStats}}
+        <div class="paper-vitals">
+            <div class="paper-stat">
+                <span class="paper-caption">HP</span>
+                <div class="paper-hp">
+                    {{#if canEdit}}
+                        <input type="number" inputmode="numeric" min="0" step="1" value="{{hp.current}}" aria-label="Current HP" data-paper-field="hp">
+                    {{else}}{{hp.current}}{{/if}}
+                    <span>/ {{hp.max}}</span>
+                </div>
+            </div>
+            <div class="paper-stat">
+                <span class="paper-caption">Temp HP</span>
+                {{#if canEdit}}
+                    <input type="number" inputmode="numeric" min="0" step="1" value="{{hp.temporary}}" aria-label="Temporary HP" data-paper-field="tempHp">
+                {{else}}{{hp.temporary}}{{/if}}
+            </div>
+            <div class="paper-stat"><span class="paper-caption">AC</span>{{ac}}</div>
+            <div class="paper-stat"><span class="paper-caption">Initiative</span>{{initiative}}</div>
+            <div class="paper-stat"><span class="paper-caption">Speed</span>{{speed}} {{speedUnits}}</div>
+            <div class="paper-stat"><span class="paper-caption">Proficiency</span>{{proficiency}}</div>
+        </div>
+    {{/if}}
+</header>

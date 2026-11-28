@@ -1,6 +1,6 @@
-# Foundry VTT v14 module template
+# Paper Character Sheet
 
-A minimal TypeScript/npm workspace template for performance-first D&D 5e modules. The example module registers settings during `init`, initializes its verbose cache during `setup`, and displays **Hello World!** during `ready` in a D&D 5e world. The shared `foundry-core` package supplies system-independent Foundry helpers; `dnd5e-core` adds D&D 5e utilities, and `module-common` starts empty.
+An alternative character sheet for Foundry VTT v14 and D&D 5e. The first proof of concept provides a responsive layout, native rolls and item actions, and direct HP editing. See the [PoC guide](docs/paper-sheet-poc.md) for installation and live checks.
 
 The [project wiki](docs/README.md) collects complete utility and type references, architecture guidance, lifecycle and feature examples, testing, troubleshooting, and local build/release workflows.
 
@@ -27,7 +27,7 @@ Use `npm ci` for a clean, lockfile-based install. Commit `package-lock.json` whe
 
 All packages are private. Shared packages export TypeScript source so Vite bundles only consumed code, without a separate library build. Keep dependencies acyclic and do not casually modify `dnd5e-core`. Internal workspace versions remain `0.0.0`; only the root version changes on release.
 
-The [dnd5e-core API reference](packages/dnd5e-core/README.md) documents its nine utility namespaces, the verified D&D 5e 6.0.6 API target, and lookup semantics. The initial Hello World module does not consume these helpers, so unused core code does not enter its bundle.
+The [dnd5e-core API reference](packages/dnd5e-core/README.md) documents its nine utility namespaces, the verified D&D 5e 6.0.6 API target, and lookup semantics. Paper Character Sheet uses its prepared resource helpers.
 
 The [foundry-core API reference](packages/foundry-core/README.md) covers verified `KnownHookEvents` callback inference, custom hook strings, idempotent cleanup, typed settings with explicit registration, lifecycle-safe canvas reads, scene semantics, and guarded UUID resolution. It also lists deferred proposals. Shared helpers perform no automatic Foundry initialization on import.
 
@@ -72,7 +72,7 @@ API references: [Foundry v14 Hooks](https://foundryvtt.com/api/v14/classes/found
 
 ## Customize and build
 
-The module entry point wires the named `onInit`, `onSetup`, and `onReady` handlers from `lifecycle.ts` with `Hooks.once`. Feature-owned code, types, and helpers stay together:
+The module entry point wires `onInit` and `onSetup` from `lifecycle.ts` with `Hooks.once`. The sheet lives in `features/paper-sheet/`. The example feature illustrates the workspace layout:
 
 ```text
 packages/module/
@@ -103,7 +103,7 @@ Edit `packages/module/static/module.json` to change the ID, title, description, 
 
 The manifest is the only source of the module ID. Import `MODULE_ID` from the module's `src/module-id.ts` for settings namespaces and log prefixes. Vite reduces the consumed JSON field to a constant; the whole manifest is not bundled. Each additional module package should keep its own manifest and ID export, rather than putting an ID in a shared workspace.
 
-`packages/module/src/settings.ts` exports the module's shared `settings` and `verbose` instances. The visible example settings are `isVerbose` (client checkbox, default off), `testChoice` (world dropdown with three options, default `first`), and `testInteger` (world numeric slider from 0 to 10 with step 1, default 5). `settings.get('testChoice')` infers `'first' | 'second' | 'third'`; writes accept only those keys, and invalid native values are rejected at runtime. When verbose mode is enabled, `ready` logs the two test values with the module prefix. Disabled verbose logging skips both test-setting reads.
+`packages/module/src/settings.ts` exports the shared `settings` and `verbose` instances. Both settings are client scoped. Verbose mode defaults to off, and the theme offers parchment and dark.
 
 ```ts
 import { SettingsUtils } from '@template/foundry-core';
@@ -120,7 +120,9 @@ Put distributable assets in `packages/module/static`. Vite copies them and gener
 ```text
 dist/module/
 ├── module.json
-└── scripts/main.js
+├── scripts/main.js
+├── styles/paper-sheet.css
+└── templates/
 ```
 
 The bundle is browser-compatible, minified, tree-shaken, and has no source maps or bundled Foundry runtime. Future outputs can use siblings such as `dist/cli`; no CLI is implemented.

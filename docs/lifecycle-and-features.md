@@ -4,22 +4,21 @@
 
 ## Current bootstrap
 
-[main.ts](../packages/module/src/main.ts) registers one `Hooks.once` handler for each stage. [lifecycle.ts](../packages/module/src/lifecycle.ts) contains their implementation:
+[main.ts](../packages/module/src/main.ts) registers `Hooks.once` handlers for initialization and setup. [lifecycle.ts](../packages/module/src/lifecycle.ts) implements them.
 
 | Phase | Current behavior | Appropriate additions |
 | --- | --- | --- |
-| `init` | Register the three settings. | Explicit native registrations needed by the module. |
+| `init` | Register the settings and the alternative character sheet in D&D 5e worlds. | Explicit native registrations needed by the module. |
 | `setup` | Read saved `isVerbose` and initialize the cache. | Read registered settings and configure feature state. |
-| `ready` | Show Hello World in D&D 5e and lazily log test settings. | World/document-dependent feature startup. |
+| `ready` | No module listener. | World/document-dependent feature startup. |
 | `canvasReady` | No module listener by default. | Scene/placeable-dependent work that must follow canvas redraws. |
 | `canvasTearDown` | No module listener by default. | Release resources tied to the old canvas/scene. |
 
 ```ts
-import { onInit, onSetup, onReady } from '../packages/module/src/lifecycle.ts';
+import { onInit, onSetup } from '../packages/module/src/lifecycle.ts';
 
 Hooks.once('init', onInit);
 Hooks.once('setup', onSetup);
-Hooks.once('ready', onReady);
 ```
 
 This is the entry point's pattern, not additional bootstrap code to register alongside the existing entry point. Importing `lifecycle.ts` defines handlers and constructs the settings facade; native settings registration occurs only when `onInit` runs.
@@ -72,18 +71,15 @@ Other module files import the existing `settings` and `verbose` instances from `
 import { settings, verbose } from '../packages/module/src/settings.ts';
 
 export function inspectExampleSettings(): void {
-    verbose.debug(() => ({
-        choice: settings.get('testChoice'),
-        integer: settings.get('testInteger'),
-    }));
+    verbose.debug('Sheet theme', () => settings.get('theme'));
 }
 ```
 
-Call this after initialization. Disabled verbose mode skips both reads because they are inside the producer. `testChoice` has the inferred type `'first' | 'second' | 'third'`.
+Call this after initialization. Disabled verbose mode skips the theme read inside the producer.
 
 ## Test the same boundaries
 
 - `tests/main.test.ts` checks stage-to-handler wiring and deferred initialization.
-- `tests/lifecycle.test.ts` checks registration, saved verbose state, and ready behavior.
+- `tests/lifecycle.test.ts` checks registration, saved verbose state, and the system guard.
 - `tests/settings.test.ts` checks inferred value contracts without reading host settings at test runtime.
 - Feature tests belong under `tests/features/example/`, matching the eventual source files. `.gitkeep` preserves the empty directory until real behavior exists.

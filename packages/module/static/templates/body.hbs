@@ -1,0 +1,79 @@
+<section class="paper-body{{#if isCharacter}} paper-character{{/if}}" data-paper-view="{{view}}">
+    {{#if canReadStats}}
+        {{#if isCharacter}}
+            <details open class="paper-panel" data-section="abilities">
+                <summary>Ability scores</summary>
+                <ul class="paper-checks">
+                    {{#each abilities}}
+                        <li>
+                            <div class="paper-row-title"><strong>{{label}}</strong><span class="paper-value">{{score}}</span></div>
+                            <div class="paper-buttons">
+                                {{#if @root.canEdit}}
+                                    <button type="button" data-action="paperRoll" data-roll="check" data-key="{{key}}" aria-label="{{label}} check">Check {{check}}</button>
+                                    <button type="button" data-action="paperRoll" data-roll="save" data-key="{{key}}" aria-label="{{label}} saving throw">Save {{save}}</button>
+                                {{else}}
+                                    <span>Check {{check}}</span><span>Save {{save}}</span>
+                                {{/if}}
+                            </div>
+                        </li>
+                    {{/each}}
+                </ul>
+            </details>
+            <details open class="paper-panel" data-section="skills">
+                <summary>Skills</summary>
+                <ul class="paper-checks paper-skills">
+                    {{#each skills}}
+                        <li>
+                            <span>{{label}}</span>
+                            {{#if @root.canEdit}}
+                                <button type="button" data-action="paperRoll" data-roll="skill" data-key="{{key}}" aria-label="{{label}} check">{{modifier}}</button>
+                            {{else}}
+                                <span>{{modifier}}</span>
+                            {{/if}}
+                        </li>
+                    {{/each}}
+                </ul>
+            </details>
+        {{/if}}
+        {{#if isSpells}}
+            {{#if slots}}
+                <details open class="paper-panel" data-section="slots">
+                    <summary>Spell slots</summary>
+                    <ul class="paper-slots">
+                        {{#each slots}}
+                            <li><span>{{#if isPact}}Pact {{/if}}Level {{level}}</span><strong>{{value}} / {{max}}</strong></li>
+                        {{/each}}
+                    </ul>
+                </details>
+            {{/if}}
+        {{/if}}
+        <details open class="paper-panel" data-section="items">
+            <summary>{{title}}</summary>
+            {{#if rows}}
+                <ul class="paper-items">
+                    {{#each rows}}
+                        <li data-item-id="{{id}}">
+                            <img src="{{img}}" alt="" loading="lazy">
+                            <div class="paper-item-title">
+                                <strong>{{name}}</strong>
+                                <span class="paper-caption">
+                                    {{#if @root.isSpells}}{{#if level}}Level {{level}}{{else}}Cantrip{{/if}}
+                                    {{else}}{{type}}{{#if @root.isInventory}} {{#if quantity includeZero=true}}· ×{{quantity}}{{/if}}{{/if}}{{/if}}
+                                </span>
+                            </div>
+                            {{#if canEdit}}
+                                <div class="paper-buttons">
+                                    {{#if canUse}}<button type="button" data-action="paperItem" data-operation="use" aria-label="Use {{name}}">Use</button>{{/if}}
+                                    <button type="button" data-action="paperItem" data-operation="chat" aria-label="Share {{name}} to chat">Chat</button>
+                                    <button type="button" data-action="paperItem" data-operation="edit" aria-label="Edit {{name}}">Edit</button>
+                                </div>
+                            {{/if}}
+                        </li>
+                    {{/each}}
+                </ul>
+            {{else}}
+                <p class="paper-empty">No entries.</p>
+            {{/if}}
+        </details>
+    {{/if}}
+</section>

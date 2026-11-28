@@ -8,10 +8,9 @@ describe('release manifest', () => {
         expect(manifest.version).toBe('2.3.4');
         expect(manifest.manifest).toBeUndefined();
         expect(manifest.download).toBeUndefined();
-        expect(manifest.relationships.systems).toContainEqual({
-            id: 'dnd5e',
-            type: 'system',
-        });
+        expect(manifest.relationships.systems).toContainEqual(
+            expect.objectContaining({ id: 'dnd5e', type: 'system' }),
+        );
     });
 
     it('generates stable manifest and version-specific archive URLs', () => {
