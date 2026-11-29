@@ -58,6 +58,32 @@ Expected outcome: The split results are three and one. Remaining charges persist
 
 Expected outcome: The item follows the native permissions, attunement limit and effect behavior. The stored denominations match the currency dialog. Restore item flags and coins.
 
+### STORE-01 View and manage containers
+
+1. Give a test character a backpack with a nested pouch and an item in each. Open **Inventory > Manage inventory** as Owner and Observer at desktop and narrow window widths.
+2. Switch between **All items** and **Containers**. Search for an item inside the pouch. Compare the location, current capacity and units with the native container sheet.
+3. Add a Backpack and a Pouch. Rename one, close the sheet and reopen it. Remove the empty test container. Try removing a populated container and check that its items survive.
+4. Move a stack between bags with **Move to**, including a partial stack. Drag another item between two visible locations. Attempt to move a bag into its own descendant and to exceed a configured capacity.
+
+Expected outcome: The Paper views show every item once and container capacities follow D&D. Names persist and the previous name remains visible. Invalid moves preserve the original quantities, parent links and equipment state. Observer can inspect on-character contents with no mutation controls.
+
+### STORE-02 Equip from storage and enforce loadout limits
+
+1. Move a shield from a backpack into **Carried gear**, then move it out. Record the native AC and Equipped status each time. Repeat with a weapon and check **Weapons & cantrips**.
+2. Fill the six quick-use places with mixed consumables and loot. Attempt a seventh by dragging and by **Move to**. Confirm that an ordinary pouch and a Component Pouch use both pouch places while ammunition and quivers are exempt.
+3. With two dedicated small weapons, add a dagger or handaxe. Fill quick-use and then one-handed places, checking the fallback order. Free a quick-use place and verify that a one-handed weapon can take the newly available place. Try a second shield and a second two-handed or Versatile weapon.
+4. Place a Bag of Holding inside a backpack, then attempt to move it directly to Carried gear. Verify that a rejected move shows the applicable rule in English.
+
+Expected outcome: Native equipment state and derived values follow the destination. Limits are recalculated with current quantities. Invalid operations leave inventory and derived values unchanged. The UI does not require a token or scene.
+
+### STORE-03 Automatic Chest and off-character transfers
+
+1. Start a D&D world as active GM with two existing disposable player characters. Verify each automatically has one private Chest. Create a new character and duplicate the first one. Confirm that both get distinct empty Chests. Reconnect and verify that existing Chests and their contents persist.
+2. As a player owner with no Actor-create permission, move an equipped shield and a full nested bag to Chest. Record weight, AC, equipment, item charges and contents. Close and reopen the sheet, then retrieve both. Try a partial stack and a retrieval that would exceed an easy-access limit.
+3. Open the same sheet as an Observer or another player. Change PC ownership as GM and check the Chest access from both former and current owners. Repeat after changing the character name and GMs.
+
+Expected outcome: A Chest belongs to one world character, including when opened via a token, and remains accessible without scene or distance checks. A successful move preserves documents, quantities and the nested hierarchy. Stored items contribute no weight or bonuses to the character. Rejected transfers do not copy or lose anything. Players cannot see another character's stored items without owner permission.
+
 ## Character advancement and identity
 
 ### LEVEL-01 Apply starting packages

@@ -6,6 +6,7 @@ import {
 import { type ApplicationV2 } from '@client/applications/api/_module.mjs';
 import { type ApplicationRenderOptions } from '@client/applications/_types.mjs';
 import { type Collection } from '@common/utils/_module.mjs';
+import { type PaperContainerCapacity } from './paper-sheet-inventory.types.js';
 
 export type PaperView = 'character' | 'spells' | 'inventory' | 'details';
 
@@ -154,6 +155,10 @@ export interface PaperItemRow {
     isContainer?: boolean;
     canDrag?: boolean;
     isFavorite?: boolean;
+    canMove?: boolean;
+    locationId?: string;
+    locationName?: string;
+    originalName?: string;
     preview?: string;
     activityLabels?: PaperActivityLabel[];
 }
@@ -192,7 +197,11 @@ export interface PaperItem {
         quantity?: number;
         container?: string | null;
         level?: number;
-        type?: { value?: string };
+        type?: { value?: string; baseItem?: string };
+        properties?: ReadonlySet<string>;
+        capacity?: { count?: number; weight?: { units: string } };
+        computeCapacity?(): Promise<PaperContainerCapacity>;
+        totalWeightIn?(units: string): number | Promise<number>;
         prepared?: number;
         canPrepare?: boolean;
         // boolean-name-exempt: Native D&D item identification field.

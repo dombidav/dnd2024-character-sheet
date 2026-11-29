@@ -6,11 +6,12 @@
                     {{#if img}}<img src="{{img}}" alt="" loading="lazy">{{/if}}
                     <div class="paper-item-title">
                         <div class="paper-item-heading">
-                            <strong>{{name}}</strong>
+                            <strong>{{name}}</strong>{{#if originalName}} <small class="paper-storage-original">({{originalName}})</small>{{/if}}
                             {{#if preparation}}<span class="paper-preparation" data-prepared="{{isPrepared}}">{{#if isPrepared}}<i class="fa-solid fa-check" aria-hidden="true"></i>{{/if}}{{preparation}}</span>{{/if}}
                             {{#if canEquip}}<span class="paper-equipment" data-equipped="{{isEquipped}}">{{#if isEquipped}}Equipped{{else}}Unequipped{{/if}}</span>{{/if}}
                         </div>
                         {{#if subtitle}}<small>{{subtitle}}</small>{{/if}}
+                        {{#if locationName}}<span class="paper-location-tag"><span class="visually-hidden">Location </span>{{locationName}}</span>{{/if}}
                         {{#if preview}}<p class="paper-item-preview">{{preview}}</p>{{/if}}
                         {{#each activityLabels}}
                             <p class="paper-activity-label">{{#if name}}<strong>{{name}}</strong>{{/if}}{{#if attack}}<span>Attack <b>{{attack}}</b></span>{{/if}}{{#if damage}}<span>Damage <b>{{damage}}</b></span>{{/if}}</p>
@@ -34,6 +35,7 @@
                                 {{/if}}
                             {{/if}}
                             {{#if canUse}}<button type="button" data-action="paperItem" data-operation="use" aria-label="Use {{name}}">Use</button>{{/if}}
+                            {{#if canMove}}<button type="button" data-action="paperItem" data-operation="move" aria-label="Move {{name}} to another location">Move to</button>{{/if}}
                             <button type="button" data-action="paperItem" data-operation="favorite" aria-pressed="{{isFavorite}}" aria-label="Favorite {{name}}">{{#if isFavorite}}<i class="fa-solid fa-star" aria-hidden="true"></i>{{else}}<i class="fa-regular fa-star" aria-hidden="true"></i>{{/if}}</button>
                             <button type="button" data-action="paperItem" data-operation="chat" aria-label="Share {{name}} to chat">Chat</button>
                         </div>
@@ -216,7 +218,7 @@
                     {{#if isSpells}}
                         <div class="paper-section-heading"><h2>Spell list</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="spells">Add spell</button><button type="button" data-action="paperWorkflow" data-workflow="spells">Manage spellbook</button></div>{{/if}}</div>
                     {{else if isInventory}}
-                        <div class="paper-section-heading"><h2>Equipment</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="inventory">Add item</button><button type="button" data-action="paperWorkflow" data-workflow="inventory">Manage inventory</button></div>{{/if}}</div>
+                        <div class="paper-section-heading"><h2>Equipment</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="inventory">Add item</button><button type="button" data-action="paperStorage" data-operation="add">Add container</button></div>{{/if}}</div>
                     {{else}}
                         <div class="paper-section-heading"><h2>Backstory &amp; personality</h2></div>
                         <section class="paper-panel"><h3>Biography</h3>
@@ -224,6 +226,40 @@
                             {{#if canEdit}}<div class="paper-buttons paper-rest"><button type="button" data-action="paperWorkflow" data-workflow="biography">Edit biography</button></div>{{/if}}
                         </section>
                     {{/if}}
+                    {{#if isInventory}}
+                        <div class="paper-storage-tabs" role="group" aria-label="Inventory view">
+                            <button type="button" data-action="paperStorage" data-operation="list" aria-pressed="{{#if showContainers}}false{{else}}true{{/if}}">All items</button>
+                            <button type="button" data-action="paperStorage" data-operation="containers" aria-pressed="{{showContainers}}">Manage inventory</button>
+                        </div>
+                        <div class="paper-storage-locations" role="group" aria-label="Storage locations">
+                            {{#each locations}}
+                                <button type="button" class="paper-storage-target" data-action="paperStorage" data-operation="select" data-storage="{{id}}" data-paper-destination="{{id}}" aria-pressed="{{#if @root.showContainers}}{{isSelected}}{{else}}false{{/if}}">
+                                    <strong>{{name}}</strong>{{#if originalName}} <small class="paper-storage-original">({{originalName}})</small>{{/if}}
+                                    {{#if capacity}}<small class="paper-storage-capacity">{{capacity}}</small>{{/if}}
+                                </button>
+                            {{/each}}
+                        </div>
+                        <div data-section="inventory">
+                            {{> paperSearch key="inventory" query=search.inventory label="Search equipment"}}
+                            {{#if showContainers}}
+                                <div class="paper-storage-panels">
+                                    {{#each storagePanels}}
+                                        <section class="paper-panel paper-storage-pane paper-storage-target" data-paper-destination="{{id}}" aria-label="{{name}} contents">
+                                            <div class="paper-storage-heading">
+                                                <h3>{{name}}{{#if originalName}} <small class="paper-storage-original">({{originalName}})</small>{{/if}}</h3>
+                                                {{#if capacity}}<small class="paper-storage-capacity">{{capacity}}</small>{{/if}}
+                                                {{#if canManage}}<div class="paper-buttons"><button type="button" data-action="paperStorage" data-operation="rename" data-storage="{{id}}">Rename</button><button type="button" data-action="paperStorage" data-operation="remove" data-storage="{{id}}">Remove</button></div>{{/if}}
+                                            </div>
+                                            {{> paperRows rows=rows}}
+                                        </section>
+                                    {{/each}}
+                                </div>
+                            {{else}}
+                                <section class="paper-panel" aria-label="All equipment">{{> paperRows}}</section>
+                            {{/if}}
+                            <p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>
+                        </div>
+                    {{else}}
                     <details open class="paper-panel" data-section="items">
                         <summary>{{#if isSpells}}Spellbook{{else if isInventory}}Items{{else}}Class, species &amp; background{{/if}}</summary>
                         {{#if isSpells}}
@@ -234,6 +270,7 @@
                         {{> paperRows}}
                         <p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>
                     </details>
+                    {{/if}}
                 </section>
             </div>
         {{/if}}

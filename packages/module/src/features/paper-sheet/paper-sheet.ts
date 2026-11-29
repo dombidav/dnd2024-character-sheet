@@ -11,6 +11,21 @@ import { MODULE_ID } from '../../module-id.ts';
 import { settings } from '../../settings.ts';
 import { openStatEditor } from './paper-sheet-stats.ts';
 import {
+    addInventoryContainer,
+    carriedGear,
+    getInventoryItem,
+    getInventoryLocation,
+    getOriginalContainerName,
+    getStorageLocations,
+    isInventoryItem,
+    isReadied,
+    moveInventoryItem,
+    openMoveDialog,
+    removeInventoryContainer,
+    renameInventoryContainer,
+    unpackedGear,
+} from './paper-sheet-inventory.ts';
+import {
     dropPaperItem,
     getWorkflowAvailability,
     openActorConfig,
@@ -53,14 +68,6 @@ import {
 } from './paper-sheet.types.js';
 
 const template = `modules/${MODULE_ID}/templates`;
-const inventoryTypes = new Set([
-    'weapon',
-    'equipment',
-    'consumable',
-    'tool',
-    'loot',
-    'container',
-]);
 const identityTypes = new Set(['class', 'subclass', 'race', 'background']);
 const fields = 'input[data-paper-field]';
 const viewLinks = Object.entries(VIEWS);
@@ -124,6 +131,7 @@ export function registerPaperSheet(): void {
                 paperActorConfig: PaperCharacterSheet.#openActorConfig,
                 paperAddItem: PaperCharacterSheet.#addItem,
                 paperCurrency: PaperCharacterSheet.#manageCurrency,
+                paperStorage: PaperCharacterSheet.#storageAction,
             },
         };
 
@@ -135,6 +143,8 @@ export function registerPaperSheet(): void {
 
         #view: PaperView = 'character';
         #isEditing = false;
+        #showContainers = false;
+        #storageId = carriedGear.id;
         #scroll = new Map<PaperView, number>();
         #sections = new Map<string, boolean>();
         #pendingFields = new Set<PaperField>();
@@ -238,6 +248,11 @@ export function registerPaperSheet(): void {
             const speciesTraits: PaperItemRow[] = [];
             const feats: PaperItemRow[] = [];
             const isGM = game.user.isGM;
+            const locations =
+                view === 'inventory' ? await getStorageLocations(actor) : [];
+            const locationById = new Map(
+                locations.map((location) => [location.id, location]),
+            );
             for (const item of actor.items) {
                 if (!isPaperItem(item)) continue;
                 const isInView =
@@ -246,22 +261,18 @@ export function registerPaperSheet(): void {
                         : view === 'spells'
                           ? item.type === 'spell'
                           : view === 'inventory'
-                            ? inventoryTypes.has(item.type)
+                            ? isInventoryItem(item)
                             : identityTypes.has(item.type);
                 if (!isInView) continue;
-                if (
-                    view === 'inventory' &&
-                    item.system.container &&
-                    actor.items.has(item.system.container)
-                )
-                    continue;
                 const level = item.system.level;
                 const quantity = item.system.quantity;
                 const subtype = item.system.type?.value;
                 const isAction = view === 'character' && item.type !== 'feat';
-                const canEquip =
-                    view === 'inventory' &&
-                    typeof item.system.equipped === 'boolean';
+                const location =
+                    view === 'inventory'
+                        ? locationById.get(getInventoryLocation(item, actor))
+                        : undefined;
+                const canEquip = view === 'inventory';
                 const preparation =
                     view === 'spells' ? getSpellPreparation(item) : undefined;
                 const row: PaperItemRow = {
@@ -295,6 +306,13 @@ export function registerPaperSheet(): void {
                         preparation === 'Prepared' ||
                         preparation === 'Always prepared',
                     canEquip,
+                    canMove: canEquip && canEdit && item.isOwner,
+                    locationId: location?.id,
+                    locationName: location?.name,
+                    originalName:
+                        canEquip && item.type === 'container'
+                            ? getOriginalContainerName(item)
+                            : undefined,
                     isContainer:
                         view === 'inventory' && item.type === 'container',
                     canDrag: canEdit && item.isOwner,
@@ -304,7 +322,10 @@ export function registerPaperSheet(): void {
                         actor.system.hasFavorite(
                             foundry.utils.buildRelativeUuid(item, actor),
                         ),
-                    isEquipped: canEquip && item.system.equipped === true,
+                    isEquipped:
+                        canEquip &&
+                        location?.id === carriedGear.id &&
+                        isReadied(item),
                     preview: getItemPreview(item, isGM, this.#previews),
                     activityLabels:
                         isAction && (item.system.identified !== false || isGM)
@@ -364,14 +385,40 @@ export function registerPaperSheet(): void {
                         isPact: slot.key === 'pact',
                     })),
                 };
-            if (view === 'inventory')
+            if (view === 'inventory') {
+                const selectedStorage =
+                    locationById.get(this.#storageId) ?? carriedGear;
                 return {
                     ...common,
+                    showContainers: this.#showContainers,
+                    locations: locations.map(
+                        ({ id, name, capacity, originalName }) => ({
+                            id,
+                            name,
+                            capacity,
+                            originalName,
+                            isSelected: id === selectedStorage.id,
+                        }),
+                    ),
+                    storagePanels: [
+                        carriedGear,
+                        ...(selectedStorage.id === carriedGear.id
+                            ? []
+                            : [selectedStorage]),
+                    ].map(({ id, name, originalName, capacity, item }) => ({
+                        id,
+                        name,
+                        originalName,
+                        capacity,
+                        canManage: canEdit && item?.isOwner,
+                        rows: rows.filter((row) => row.locationId === id),
+                    })),
                     encumbrance: attributes.encumbrance,
                     coins: Object.entries(actor.system.currency).map(
                         ([key, count]) => ({ key: key.toUpperCase(), count }),
                     ),
                 };
+            }
             const biography = details.biography.value
                 ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(
                       details.biography.value,
@@ -407,11 +454,62 @@ export function registerPaperSheet(): void {
 
         protected override async _onDrop(event: DragEvent): Promise<void> {
             if (!this.isEditable || !this.#canReadStats) return;
+            if (
+                this.#view === 'inventory' &&
+                event.target &&
+                'closest' in event.target
+            ) {
+                const target = (event.target as Element).closest<HTMLElement>(
+                    '[data-paper-destination]',
+                );
+                if (target?.dataset.paperDestination) {
+                    const data =
+                        foundry.applications.ux.TextEditor.implementation.getDragEventData(
+                            event,
+                        );
+                    const uuid = data.uuid;
+                    if (
+                        data.type === 'Item' &&
+                        typeof uuid === 'string' &&
+                        uuid.startsWith(`${this.actor.uuid}.Item.`)
+                    ) {
+                        const id = uuid.slice(this.actor.uuid.length + 6);
+                        await moveInventoryItem(
+                            this.actor,
+                            id,
+                            target.dataset.paperDestination,
+                        );
+                        return;
+                    }
+                }
+            }
             const panel =
                 this.#view === 'inventory' || this.#view === 'spells'
                     ? this.#view
                     : 'features';
             await dropPaperItem(this, this.actor, panel, event);
+        }
+
+        protected override async _onDragStart(event: DragEvent): Promise<void> {
+            if (
+                this.#view === 'inventory' &&
+                this.isEditable &&
+                event.target &&
+                'closest' in event.target
+            ) {
+                const row = (event.target as Element).closest<HTMLElement>(
+                    '[data-item-id]',
+                );
+                const item = getInventoryItem(this.actor, row?.dataset.itemId);
+                if (item?.isOwner && event.dataTransfer) {
+                    event.dataTransfer.setData(
+                        'text/plain',
+                        JSON.stringify(item.toDragData()),
+                    );
+                    return;
+                }
+            }
+            await super._onDragStart(event);
         }
 
         protected override _attachPartListeners(
@@ -958,16 +1056,21 @@ export function registerPaperSheet(): void {
                 const requested = target.dataset.equipped;
                 if (
                     this.#view !== 'inventory' ||
-                    !inventoryTypes.has(item.type) ||
-                    (requested !== 'true' && requested !== 'false') ||
-                    typeof item.system.equipped !== 'boolean'
+                    !isInventoryItem(item) ||
+                    (requested !== 'true' && requested !== 'false')
                 )
                     return;
-                const shouldEquip = requested === 'true';
-                if (item.system.equipped === shouldEquip) return;
-                await this.#updateItemState(id, item, {
-                    'system.equipped': shouldEquip,
-                });
+                await moveInventoryItem(
+                    this.actor,
+                    id,
+                    requested === 'true' ? carriedGear.id : unpackedGear.id,
+                );
+            } else if (
+                target.dataset.operation === 'move' &&
+                this.#view === 'inventory' &&
+                isInventoryItem(item)
+            ) {
+                await openMoveDialog(this, this.actor, item);
             } else if (target.dataset.operation === 'favorite') {
                 const actor = this.actor;
                 const uuid = foundry.utils.buildRelativeUuid(item, actor);
@@ -994,6 +1097,46 @@ export function registerPaperSheet(): void {
                 } else {
                     sheet?.render(true);
                 }
+            }
+        }
+
+        static async #storageAction(
+            this: PaperCharacterSheet,
+            _event: PointerEvent,
+            target: HTMLElement,
+        ): Promise<void> {
+            if (this.#view !== 'inventory' || !this.#canReadStats) return;
+            const { storage, operation } = target.dataset;
+            if (
+                operation === 'list' ||
+                operation === 'containers' ||
+                operation === 'select'
+            ) {
+                this.#showContainers = operation !== 'list';
+                if (storage) this.#storageId = storage;
+                const options: Partial<HandlebarsRenderOptions> = {
+                    parts: ['body'],
+                };
+                await this.render(options);
+                this.element
+                    .querySelector<HTMLElement>(
+                        storage
+                            ? `[data-storage="${CSS.escape(storage)}"]`
+                            : `[data-operation="${this.#showContainers ? 'containers' : 'list'}"]`,
+                    )
+                    ?.focus();
+                return;
+            }
+            if (!this.isEditable) return;
+            if (operation === 'add')
+                await addInventoryContainer(this, this.actor);
+            else {
+                const item = getInventoryItem(this.actor, storage);
+                if (!item) return;
+                if (operation === 'rename')
+                    await renameInventoryContainer(this, item);
+                if (operation === 'remove')
+                    await removeInventoryContainer(this, item);
             }
         }
 

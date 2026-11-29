@@ -61,6 +61,7 @@ describe('Paper Character Sheet', () => {
             },
         });
         vi.stubGlobal('Actor', class {});
+        vi.stubGlobal('Item', class {});
         vi.stubGlobal('CONST', { DOCUMENT_OWNERSHIP_LEVELS: { LIMITED: 1 } });
         vi.stubGlobal('game', { user: {} });
     });
@@ -189,20 +190,24 @@ describe('Paper Character Sheet', () => {
         const Sheet = registerSheet.mock.calls[0]![2];
         // The mocked field keeps the native D&D property name.
         const system: { [key: string]: unknown } = { equipped: false };
-        const update = vi.fn(async (patch: Record<string, unknown>) => {
-            system.equipped = patch['system.equipped'];
-        });
-        const item = {
+        const updateEmbeddedDocuments = vi.fn(
+            async (_type: string, [patch]: Record<string, unknown>[]) => {
+                system.equipped = patch?.['system.equipped'];
+            },
+        );
+        const item = Object.assign(new Item(), {
+            id: 'shield',
             type: 'equipment',
             isOwner: true,
             system,
-            update,
             displayCard: vi.fn(),
             use: vi.fn(),
-        };
+        });
         const sheet = new Sheet({
             items: new Map([['shield', item]]),
             testUserPermission: () => true,
+            isOwner: true,
+            updateEmbeddedDocuments,
         });
         const { paperView, paperItem } = Sheet.DEFAULT_OPTIONS.actions;
         await paperView.call(sheet, {}, { dataset: { view: 'inventory' } });
@@ -212,15 +217,28 @@ describe('Paper Character Sheet', () => {
         };
         await paperItem.call(sheet, {}, target);
         await paperItem.call(sheet, {}, target);
-        expect(update).toHaveBeenCalledExactlyOnceWith({
-            'system.equipped': true,
-        });
+        expect(updateEmbeddedDocuments).toHaveBeenCalledExactlyOnceWith(
+            'Item',
+            [
+                {
+                    _id: 'shield',
+                    'system.container': null,
+                    'system.equipped': true,
+                },
+            ],
+        );
         target.dataset.equipped = 'false';
         await paperItem.call(sheet, {}, target);
-        expect(update).toHaveBeenNthCalledWith(2, { 'system.equipped': false });
-        delete system.equipped;
+        expect(updateEmbeddedDocuments).toHaveBeenNthCalledWith(2, 'Item', [
+            {
+                _id: 'shield',
+                'system.container': null,
+                'system.equipped': false,
+            },
+        ]);
+        Object.assign(item, { type: 'feat' });
         await paperItem.call(sheet, {}, target);
-        expect(update).toHaveBeenCalledTimes(2);
+        expect(updateEmbeddedDocuments).toHaveBeenCalledTimes(2);
     });
 
     it('lets the native roll dialog open as a child of this sheet', async () => {

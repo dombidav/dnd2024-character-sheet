@@ -960,3 +960,63 @@
         min-block-size: 2.4rem;
     }
 }
+.paper-character-sheet .paper-storage-tabs,
+.paper-character-sheet .paper-storage-locations {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.55rem;
+}
+
+.paper-character-sheet .paper-storage-tabs button,
+.paper-character-sheet .paper-storage-locations button {
+    min-width: 0;
+    min-height: 2.25rem;
+    height: auto;
+    line-height: 1.25;
+}
+
+.paper-character-sheet .paper-storage-locations button {
+    display: block;
+    flex: 1 1 8rem;
+    padding: 0.45rem 0.55rem;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.paper-character-sheet .paper-storage-capacity {
+    display: block;
+    font-variant-numeric: tabular-nums;
+}
+
+.paper-character-sheet .paper-storage-original {
+    opacity: 0.75;
+    font-weight: normal;
+}
+
+.paper-character-sheet .paper-location-tag {
+    display: inline-block;
+    margin-inline-start: 0.4em;
+    padding: 0 0.3em;
+    border: 1px solid currentColor;
+    border-radius: 0.2rem;
+    opacity: 0.85;
+    font-size: 0.8em;
+}
+
+.paper-character-sheet .paper-storage-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    align-items: start;
+    gap: 0.55rem;
+}
+
+.paper-character-sheet .paper-storage-pane {
+    min-width: 0;
+    min-height: 7rem;
+}
+
+.paper-character-sheet .paper-storage-heading {
+    padding: 0.35rem;
+    overflow-wrap: anywhere;
+}
