@@ -368,6 +368,8 @@ export function registerPaperSheet(): void {
                 appearance: details.appearance,
                 alignment: details.alignment,
                 biography,
+                hasExperience:
+                    game.settings.get('dnd5e', 'levelingMode') !== 'noxp',
             };
         }
 

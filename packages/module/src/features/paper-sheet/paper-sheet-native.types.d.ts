@@ -42,10 +42,10 @@ export interface PaperCompendiumBrowser {
 export interface PaperNativeSheetClass {
     new (options: {
         document: PaperActor;
-        sheetConfig?: boolean;
         position?: { width: number; height: number };
     }): PaperNativeSheet;
     DEFAULT_OPTIONS: object;
+    MODES: { EDIT: number };
     hasBastion?(actor: PaperActor): boolean;
     hasRenown?(actor: PaperActor): boolean;
 }

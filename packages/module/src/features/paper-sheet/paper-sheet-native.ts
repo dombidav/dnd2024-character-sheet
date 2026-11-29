@@ -82,7 +82,6 @@ function makeWorkflowClass(Base: PaperNativeSheetClass) {
         ) {
             super({
                 document: paperActor,
-                sheetConfig: false,
                 position: { width: 760, height: 620 },
             });
             this.tabGroups.primary = panel;
@@ -271,7 +270,8 @@ export async function openPaperWorkflow(
             },
             { once: true },
         );
-        await host._renderChild(window);
+        const renderOptions = { force: true, mode: Base.MODES.EDIT };
+        await host._renderChild(window, renderOptions);
     } finally {
         opening.delete(host);
     }

@@ -118,6 +118,7 @@
 
                 <section class="paper-column paper-features">
                     <div class="paper-section-heading"><h2>Features &amp; traits</h2></div>
+                    {{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperWorkflow" data-workflow="features">Manage advancement</button></div>{{/if}}
                     {{#if canEdit}}
                         <button class="paper-inspiration" type="button" data-action="paperRecovery" data-operation="inspiration" aria-pressed="{{hasInspiration}}">
                             <span aria-hidden="true">✦</span><span><strong>Heroic Inspiration</strong><small>{{#if hasInspiration}}Available{{else}}Unavailable{{/if}}</small></span>
@@ -172,6 +173,11 @@
                 {{else}}
                     <div class="paper-column">
                         <div class="paper-section-heading"><h2>Character record</h2></div>
+                        {{#if canEdit}}<div class="paper-buttons">
+                            <button type="button" data-action="paperAddItem" data-workflow="features">Add class, species, background or feat</button>
+                            <button type="button" data-action="paperWorkflow" data-workflow="features">Manage advancement</button>
+                            {{#if hasExperience}}<button type="button" data-action="paperWorkflow" data-workflow="header">Edit experience</button>{{/if}}
+                        </div>{{/if}}
                         <section class="paper-panel"><h3>Appearance</h3><img class="paper-detail-portrait" src="{{img}}" alt="" loading="lazy">
                             {{#if appearance}}<p class="paper-prose">{{appearance}}</p>{{/if}}
                             {{#if alignment}}<dl class="paper-facts"><div><dt>Alignment</dt><dd>{{alignment}}</dd></div></dl>{{/if}}
