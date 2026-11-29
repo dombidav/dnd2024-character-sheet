@@ -9,6 +9,8 @@
         />
         <title>Paper Character Sheet · Design PoC</title>
         <link rel="stylesheet" href="sheet.css" />
+        <link rel="stylesheet" href="inventory.css" />
+        <script src="inventory.js" defer></script>
         <script src="sheet.js" defer></script>
     </head>
     <body>
@@ -26,6 +28,7 @@
                             <option value="1300">1300 px</option>
                             <option value="760">760 px</option>
                             <option value="350">350 px</option>
+                            <option value="320">320 px</option>
                         </select>
                     </label>
                     <div
@@ -647,95 +650,84 @@
                     tabindex="0"
                     hidden
                 >
-                    <div class="secondary-grid">
-                        <div class="column">
-                            <div class="section-heading">
-                                <h2>Carried gear</h2>
-                            </div>
-                            <section class="panel pack-summary">
-                                <h3>Encumbrance</h3>
-                                <p class="pack-weight">
-                                    <strong>46</strong><span>/ 150 lb</span>
-                                </p>
-                                <progress
-                                    aria-label="Carried weight"
-                                    max="150"
-                                    value="46"
-                                >
-                                    46 of 150 lb
-                                </progress>
-                            </section>
-                            <section class="panel coins">
-                                <h3>Coins</h3>
-                                <dl>
-                                    <div>
-                                        <dt>CP</dt>
-                                        <dd>12</dd>
-                                    </div>
-                                    <div>
-                                        <dt>SP</dt>
-                                        <dd>8</dd>
-                                    </div>
-                                    <div>
-                                        <dt>EP</dt>
-                                        <dd>0</dd>
-                                    </div>
-                                    <div>
-                                        <dt>GP</dt>
-                                        <dd>62</dd>
-                                    </div>
-                                    <div>
-                                        <dt>PP</dt>
-                                        <dd>1</dd>
-                                    </div>
-                                </dl>
-                            </section>
-                            <section class="panel pack-summary">
-                                <h3>Attunement</h3>
-                                <p class="pack-weight">
-                                    <strong>1</strong><span>/ 3 items</span>
-                                </p>
-                            </section>
-                        </div>
-                        <div class="column">
-                            <div class="section-heading">
-                                <h2>Equipment</h2>
-                            </div>
-                            <section class="panel collection">
-                                <div class="collection-tools">
-                                    <label class="search-field"
-                                        ><span class="sr-only"
-                                            >Search equipment</span
-                                        ><input
-                                            id="item-search"
-                                            type="search"
-                                            placeholder="Search equipment"
-                                    /></label>
-                                    <label
-                                        ><span class="sr-only"
-                                            >Equipment category</span
-                                        ><select id="item-filter">
-                                            <option value="all">
-                                                All items
-                                            </option>
-                                            <option value="weapon">
-                                                Weapons
-                                            </option>
-                                            <option value="armor">Armor</option>
-                                            <option value="gear">Gear</option>
-                                            <option value="consumable">
-                                                Consumables
-                                            </option>
-                                        </select></label
-                                    >
-                                </div>
-                                <div id="item-list"></div>
-                                <p id="no-items" class="empty" hidden>
-                                    No matching items.
-                                </p>
-                            </section>
-                        </div>
+                    <div class="section-heading inventory-heading">
+                        <h2>Equipment</h2>
+                        <button
+                            class="outline primary"
+                            type="button"
+                            data-inventory-action="add"
+                        >
+                            <span aria-hidden="true">+</span> Add container
+                        </button>
                     </div>
+
+                    <div class="inventory-overview">
+                        <section
+                            class="panel inventory-weight"
+                            aria-labelledby="carried-heading"
+                        >
+                            <h3 id="carried-heading">Total carried</h3>
+                            <div id="inventory-weight"></div>
+                        </section>
+                        <section class="panel coins">
+                            <h3>Coins</h3>
+                            <dl>
+                                <div>
+                                    <dt>CP</dt>
+                                    <dd>12</dd>
+                                </div>
+                                <div>
+                                    <dt>SP</dt>
+                                    <dd>8</dd>
+                                </div>
+                                <div>
+                                    <dt>EP</dt>
+                                    <dd>0</dd>
+                                </div>
+                                <div>
+                                    <dt>GP</dt>
+                                    <dd>62</dd>
+                                </div>
+                                <div>
+                                    <dt>PP</dt>
+                                    <dd>1</dd>
+                                </div>
+                            </dl>
+                        </section>
+                        <section class="panel inventory-attunement">
+                            <h3>Attunement</h3>
+                            <p><strong>1</strong> <span>/ 3</span></p>
+                        </section>
+                    </div>
+
+                    <div
+                        class="inventory-stores"
+                        id="inventory-stores"
+                        role="group"
+                        aria-label="Storage locations"
+                    ></div>
+                    <div class="inventory-tools">
+                        <label class="search-field">
+                            <span class="sr-only">Search equipment</span>
+                            <input
+                                id="item-search"
+                                type="search"
+                                placeholder="Search equipment"
+                            />
+                        </label>
+                        <label>
+                            <span class="sr-only">Equipment category</span>
+                            <select id="item-filter">
+                                <option value="all">All items</option>
+                                <option value="weapon">Weapons</option>
+                                <option value="armor">Armor</option>
+                                <option value="gear">Gear</option>
+                                <option value="consumable">Consumables</option>
+                                <option value="container">Containers</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="inventory-panes" id="inventory-panes"></div>
                 </section>
 
                 <section
@@ -850,6 +842,19 @@ Ask the ferryman about the lanterns on the north bank.</textarea>
             </div>
             <p id="dialog-description"></p>
             <div class="dialog-actions" id="dialog-actions"></div>
+        </dialog>
+        <dialog id="inventory-dialog" aria-labelledby="inventory-dialog-title">
+            <form method="dialog">
+                <div class="dialog-header">
+                    <h2 id="inventory-dialog-title"></h2>
+                </div>
+                <div id="inventory-dialog-content"></div>
+                <div class="dialog-actions">
+                    <button class="outline" value="" type="submit">
+                        Cancel
+                    </button>
+                </div>
+            </form>
         </dialog>
         <div
             id="feedback"

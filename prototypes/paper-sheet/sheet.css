@@ -980,35 +980,9 @@ textarea {
 .row-tools .outline {
     padding-inline: 0.55rem;
 }
-.quantity {
-    display: flex;
-    align-items: center;
-    gap: 0.24rem;
-    font-size: 0.88rem;
-    font-variant-numeric: tabular-nums;
-}
-.quantity output {
-    min-inline-size: 1.15rem;
-    text-align: center;
-}
 .empty {
     padding: 0.85rem;
     color: var(--muted);
-}
-.pack-summary progress {
-    inline-size: calc(100% - 1.3rem);
-    margin: 0 0.65rem 0.65rem;
-}
-.pack-weight {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    padding: 0.45rem 0.65rem;
-    color: var(--muted);
-}
-.pack-weight strong {
-    font: bold 1.55rem var(--display);
-    color: var(--accent-deep);
 }
 .coins dl {
     display: grid;

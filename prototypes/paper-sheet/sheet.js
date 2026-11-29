@@ -169,16 +169,41 @@ const entries = {
         'Ammunition',
         'Straight cedar shafts with dark feather fletching.',
     ],
-    'travel-pack': [
-        'Traveler’s Pack',
+    bedroll: [
+        'Bedroll',
         'Adventuring gear',
-        'A bedroll, rations, cord, and a small lantern, packed for travel.',
+        'A wool blanket and a waxed groundsheet, rolled together for travel.',
     ],
     'healing-potion': [
         'Potion of Healing',
         'Consumable',
         'A stoppered vial of red liquid kept in a side pouch.',
         'Use',
+    ],
+    rope: [
+        'Hempen Rope',
+        'Adventuring gear',
+        'Fifty feet of coiled hemp rope.',
+    ],
+    lantern: [
+        'Hooded Lantern',
+        'Adventuring gear',
+        'A brass lantern with a shutter to hide its flame.',
+    ],
+    rations: [
+        'Trail Rations',
+        'Consumable',
+        'One day of dried food wrapped in waxed cloth.',
+    ],
+    waterskin: [
+        'Waterskin',
+        'Adventuring gear',
+        'A leather flask filled with water.',
+    ],
+    compass: [
+        'Trail Compass',
+        'Adventuring gear',
+        'A small brass compass with a hinged cover.',
     ],
 };
 
@@ -189,15 +214,6 @@ const spells = [
     ['cure-wounds', '1', 'Action · Touch', 'Prepared'],
     ['pass-without-trace', '2', 'Action · Self · Concentration', 'Prepared'],
     ['lesser-restoration', '2', 'Bonus action · Touch', 'Prepare'],
-];
-
-const equipment = [
-    ['longbow', 'weapon', 'Weapon · 2 lb', 1, true],
-    ['shortsword', 'weapon', 'Weapon · 2 lb', 1, true],
-    ['studded-leather', 'armor', 'Light armor · 13 lb', 1, true],
-    ['arrows', 'gear', 'Ammunition', 20],
-    ['travel-pack', 'gear', 'Adventuring gear', 1],
-    ['healing-potion', 'consumable', 'Consumable', 2],
 ];
 
 function signed(value) {
@@ -242,23 +258,6 @@ byId('spell-list').innerHTML = spells
             <div class="row-tools">
                 ${canPrepare ? `<button type="button" class="outline${preparation === 'Prepared' ? ' is-on' : ''}" data-prepare aria-label="Prepare ${name}" aria-pressed="${preparation === 'Prepared'}">${preparation}</button>` : '<span class="eyebrow">Always</span>'}
                 <button type="button" class="roll-chip" data-preview="Cast" data-entry-name="${name}">Cast</button>
-            </div>
-        </div>`;
-    })
-    .join('');
-
-byId('item-list').innerHTML = equipment
-    .map(([id, category, description, quantity, isEquipped]) => {
-        const [name] = entries[id];
-        return `<div class="collection-row" data-filter-key="${category}" data-search="${name.toLowerCase()}">
-            <button class="text-button" type="button" data-entry="${id}"><strong>${name}</strong><small>${description}</small></button>
-            <div class="row-tools">
-                ${isEquipped === undefined ? '' : `<button type="button" class="outline is-on" data-equip aria-label="Equip ${name}" aria-pressed="${isEquipped}">Equipped</button>`}
-                <div class="quantity">
-                    <button type="button" class="compact" data-quantity-step="-1" aria-label="Remove one ${name}">−</button>
-                    <output aria-label="${name} quantity">${quantity}</output>
-                    <button type="button" class="compact" data-quantity-step="1" aria-label="Add one ${name}">+</button>
-                </div>
             </div>
         </div>`;
     })
@@ -357,7 +356,6 @@ function connectFilter(listId, inputId, filterId, emptyId) {
 }
 
 connectFilter('spell-list', 'spell-search', 'spell-filter', 'no-spells');
-connectFilter('item-list', 'item-search', 'item-filter', 'no-items');
 
 function commitHp() {
     const input = hp.value.trim().replace(/^−/, '-');
@@ -495,23 +493,10 @@ doc.addEventListener('click', (event) => {
             doc.querySelector(`[data-slot-count="${level}"]`).textContent =
                 `${count} / ${group.children.length}`;
         }
-    } else if (dataset.quantityStep) {
-        const output = button.parentElement.querySelector('output');
-        output.value = Math.max(
-            0,
-            Number(output.value) + Number(dataset.quantityStep),
-        );
-    } else if ('prepare' in dataset || 'equip' in dataset) {
+    } else if ('prepare' in dataset) {
         const isOn = togglePressed(button);
         button.classList.toggle('is-on', isOn);
-        button.textContent =
-            'prepare' in dataset
-                ? isOn
-                    ? 'Prepared'
-                    : 'Prepare'
-                : isOn
-                  ? 'Equipped'
-                  : 'Equip';
+        button.textContent = isOn ? 'Prepared' : 'Prepare';
     } else if (dataset.entry) {
         showEntry(dataset.entry);
     } else if (dataset.preview) {
@@ -530,3 +515,5 @@ doc.addEventListener('click', (event) => {
         notify(`${label}: ${total} (${rolls.join(' + ')} ${signed(modifier)})`);
     }
 });
+
+globalThis.initializePaperInventory(entries, notify);
