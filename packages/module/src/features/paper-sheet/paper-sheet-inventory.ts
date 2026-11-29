@@ -4,8 +4,15 @@ import { MODULE_ID } from '../../module-id.ts';
 import { isPaperItem } from './paper-sheet-data.ts';
 import {
     type PaperInventoryItem,
+    type PaperReadySlot,
     type PaperStorageLocation,
 } from './paper-sheet-inventory.types.js';
+import {
+    checkReadySlots,
+    getContainerKind,
+    getReadySlot,
+    isShield,
+} from './paper-sheet-loadout.ts';
 import { type PaperDialogHost } from './paper-sheet.types.js';
 
 export const carriedGear: PaperStorageLocation = {
@@ -157,6 +164,16 @@ export async function checkContainerMove(
         path.some((container) => container.id === item.id)
     )
         return 'A container cannot be moved into itself or one of its contents.';
+    if (
+        getContainerKind(item) === 'holding' &&
+        (!path[0] || getContainerKind(path[0]) !== 'backpack')
+    )
+        return 'A Bag of Holding must be stored inside a backpack.';
+    if (
+        path.some((container) => getContainerKind(container) === 'holding') &&
+        tree.some((node) => getContainerKind(node.item) === 'holding')
+    )
+        return 'A Bag of Holding cannot be placed inside another Bag of Holding.';
     // D&D 5e PhysicalItemTemplate.MAX_DEPTH applies to every item in the subtree.
     if (path.length + tree[tree.length - 1]!.depth > 5)
         return 'D&D allows at most five levels of nested containers.';
@@ -186,6 +203,51 @@ export async function checkContainerMove(
         if (capacity.value + added > capacity.max + 1e-8)
             return `${container.name} can hold at most ${capacity.max} ${capacity.units ?? ''}.`;
     }
+}
+
+export function checkCharacterLoadout(
+    actor: Actor,
+    item: PaperInventoryItem,
+    destination: string,
+    quantity: number,
+    tree = getInventoryTree(item),
+) {
+    const slot =
+        destination === carriedGear.id ? getReadySlot(item) : undefined;
+    const incomingShields =
+        item.actor === actor
+            ? 0
+            : tree.reduce(
+                  (count, node) =>
+                      count +
+                      (isShield(node.item)
+                          ? node.depth === 0
+                              ? quantity
+                              : (node.item.system.quantity ?? 1)
+                          : 0),
+                  0,
+              );
+    const shouldCheckShields =
+        incomingShields > 0 || (slot === 'one-handed' && isShield(item));
+    if (!slot && !shouldCheckShields) return;
+    const counts = new Map<PaperReadySlot, number>();
+    let shields = incomingShields;
+    for (const other of actor.items) {
+        if (!isInventoryItem(other)) continue;
+        const amount = other.system.quantity ?? 1;
+        if (shouldCheckShields && isShield(other)) shields += amount;
+        if (
+            !slot ||
+            (other.system.container &&
+                actor.items.has(other.system.container)) ||
+            !isReadied(other)
+        )
+            continue;
+        const group = getReadySlot(other);
+        if (group) counts.set(group, (counts.get(group) ?? 0) + amount);
+    }
+    if (shields > 1) return 'You can carry at most 1 shield.';
+    if (slot) return checkReadySlots(counts, slot, quantity);
 }
 
 export function getPlacementUpdate(
@@ -226,13 +288,15 @@ export async function moveInventoryItem(
     const tree = getInventoryTree(item);
     pendingMoves.add(actor);
     try {
-        const issue = await checkContainerMove(
-            item,
-            actor,
-            destination,
-            quantity,
-            tree,
-        );
+        const issue =
+            checkCharacterLoadout(actor, item, destination, quantity, tree) ??
+            (await checkContainerMove(
+                item,
+                actor,
+                destination,
+                quantity,
+                tree,
+            ));
         if (issue) {
             ui.notifications.warn(issue);
             return;

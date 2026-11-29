@@ -197,6 +197,7 @@ describe('Paper Character Sheet', () => {
         );
         const item = Object.assign(new Item(), {
             id: 'shield',
+            getFlag: vi.fn(),
             type: 'equipment',
             isOwner: true,
             system,
