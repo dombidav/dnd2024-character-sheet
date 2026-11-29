@@ -224,6 +224,8 @@ export interface PaperItem {
         type?: { value?: string; baseItem?: string };
         properties?: ReadonlySet<string>;
         capacity?: { count?: number; weight?: { units: string } };
+        contentsCount?: number | Promise<number>;
+        contentsWeight?: number | Promise<number>;
         computeCapacity?(): Promise<PaperContainerCapacity>;
         totalWeightIn?(units: string): number | Promise<number>;
         prepared?: number;

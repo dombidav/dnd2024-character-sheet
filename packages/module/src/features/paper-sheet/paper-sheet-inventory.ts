@@ -38,7 +38,7 @@ const inventoryTypes = new Set([
     'container',
 ]);
 
-const pendingMoves = new WeakSet<Actor>();
+const pendingMoves = new Set<string>();
 
 export function isInventoryItem(
     item: BaseItem<Actor>,
@@ -204,8 +204,10 @@ export async function checkContainerMove(
         if (!capacity || !Number.isFinite(capacity.max)) continue;
         const count = container.system.capacity?.count;
         let added: number;
+        let occupied: number;
         if (count) {
             if (oldPath.includes(container)) continue;
+            occupied = (await container.system.contentsCount) ?? capacity.value;
             added = quantity;
             for (const node of tree.slice(1))
                 added += node.item.system.quantity ?? 1;
@@ -215,8 +217,10 @@ export async function checkContainerMove(
                 continue;
             const total = await item.system.totalWeightIn?.(units);
             added = ((total ?? 0) * quantity) / (item.system.quantity || 1);
+            occupied =
+                (await container.system.contentsWeight) ?? capacity.value;
         }
-        if (capacity.value + added > capacity.max + 1e-8)
+        if (occupied + added > capacity.max + 1e-8)
             return `${container.name} can hold at most ${capacity.max} ${capacity.units ?? ''}.`;
     }
 }
@@ -286,8 +290,10 @@ export async function moveInventoryItem(
     amount?: number,
     source = actor,
 ) {
-    if (!actor.isOwner || pendingMoves.has(actor)) return;
+    if (!actor.isOwner) return;
     const chest = getInventoryChest(actor);
+    const lockId = chest?.uuid ?? actor.uuid;
+    if (pendingMoves.has(lockId)) return;
     if (source !== actor && source !== chest) return;
     const isGoingToChest =
         destination === chestStorage.id || destination.startsWith('chest:');
@@ -316,7 +322,7 @@ export async function moveInventoryItem(
         return;
     const shouldEquip = destination === carriedGear.id;
     const tree = getInventoryTree(item);
-    pendingMoves.add(actor);
+    pendingMoves.add(lockId);
     try {
         const issue =
             (isGoingToChest
@@ -440,6 +446,6 @@ export async function moveInventoryItem(
             error instanceof Error ? error.message : 'Could not move the item.',
         );
     } finally {
-        pendingMoves.delete(actor);
+        pendingMoves.delete(lockId);
     }
 }

@@ -4,6 +4,7 @@ import { MODULE_ID } from '../../module-id.ts';
 
 const chestIds = new Map<string, string>();
 const provisioning = new Set<string>();
+const pendingSync = new Set<string>();
 const listeners = new Map<string, Set<() => void>>();
 const changes = new Set<string>();
 
@@ -83,10 +84,13 @@ async function ensureChest(actor: Actor) {
         actor.type !== 'character' ||
         actor.isToken ||
         !id ||
-        !game.actors?.has(id) ||
-        provisioning.has(id)
+        !game.actors?.has(id)
     )
         return;
+    if (provisioning.has(id)) {
+        pendingSync.add(id);
+        return;
+    }
     provisioning.add(id);
     try {
         const current = chestIds.get(id);
@@ -123,6 +127,7 @@ async function ensureChest(actor: Actor) {
         );
     } finally {
         provisioning.delete(id);
+        if (pendingSync.delete(id)) void ensureChest(actor);
     }
 }
 

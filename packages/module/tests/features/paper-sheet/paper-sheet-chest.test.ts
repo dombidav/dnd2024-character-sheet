@@ -31,6 +31,10 @@ class FakeActor {
 
     name = 'Test character';
 
+    get uuid() {
+        return `Actor.${this.id}`;
+    }
+
     getFlag() {
         return this.chestOf;
     }
@@ -247,5 +251,62 @@ describe('Paper inventory Chest', () => {
         );
         expect(modifyBatch).toHaveBeenCalledTimes(1);
         expect(error).not.toHaveBeenCalled();
+    });
+
+    it('splits a stack when moving it to Chest and uses exact native capacity for bags', async () => {
+        const pc = new FakeActor('third-pc', 'character');
+        const chest = new FakeActor('third-chest', 'group', pc.id);
+        actors.add(pc);
+        actors.add(chest);
+        gameUser.isActiveGM = false;
+        const { registerInventoryChests } =
+            await import('../../../src/features/paper-sheet/paper-sheet-chest.ts');
+        const { moveInventoryItem } =
+            await import('../../../src/features/paper-sheet/paper-sheet-inventory.ts');
+        registerInventoryChests();
+        pc.items.add(
+            new FakeItem('potions', 'Potions', 'consumable', pc, {
+                equipped: true,
+                quantity: 5,
+                totalWeightIn: () => 0.15,
+            }),
+        );
+        pc.items.add(
+            new FakeItem('pouch', 'Pouch', 'container', pc, {
+                capacity: { weight: { units: 'lb' } },
+                contentsWeight: 5.96,
+                computeCapacity: async () => ({
+                    value: 6,
+                    max: 6,
+                    units: 'lb',
+                }),
+            }),
+        );
+        await moveInventoryItem(asActor(pc), 'potions', 'pouch', 2);
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+            'Pouch can hold at most 6 lb.',
+        );
+        expect(modifyBatch).not.toHaveBeenCalled();
+        await moveInventoryItem(asActor(pc), 'potions', 'chest', 2);
+        expect(modifyBatch).toHaveBeenCalledExactlyOnceWith([
+            expect.objectContaining({
+                action: 'create',
+                parent: chest,
+                data: [
+                    expect.objectContaining({
+                        _id: 'new-item',
+                        system: expect.objectContaining({
+                            equipped: false,
+                            quantity: 2,
+                        }),
+                    }),
+                ],
+            }),
+            expect.objectContaining({
+                action: 'update',
+                parent: pc,
+                updates: [{ _id: 'potions', 'system.quantity': 3 }],
+            }),
+        ]);
     });
 });
