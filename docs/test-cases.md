@@ -23,7 +23,7 @@ Expected outcome: Both changes persist and affect the appropriate preparation co
 ### SPELL-02 Configure slots and casting
 
 1. Change the remaining slots with the pips in Manage Spellbook. Open Configure spell slots to change the maximum. Repeat with a Pact pool.
-2. Open the casting ability control on an actor that permits an override. Select a different ability and record the new attack modifier and save DC. Inspect a class-managed caster as well.
+2. Use a multiclass caster with two different casting abilities. In **Manage spellbook**, mark another class as the primary spellcasting ability. Record the new attack modifier and save DC. Inspect the available choice on a single-class caster as well.
 
 Expected outcome: Each pool displays the stored counts. Attack and save DC come from the D&D system after the ability change. The class-managed caster follows the restrictions of the native editor. Restore the original pools and ability.
 
@@ -54,7 +54,7 @@ Expected outcome: The split results are three and one. Remaining charges persist
 ### ITEM-04 Attunement, identification and money
 
 1. Identify a test magic item with the GM. Attune and unattune it as Owner, recording the actor's attunement total and any item-granted effect.
-2. Open the coin manager. Edit a denomination and exercise the conversion controls offered by the native dialog. Reopen Inventory.
+2. Change a denomination in **Manage inventory** with the native window in Edit mode. Open **Manage coins** and exercise the conversion controls. Reopen Inventory.
 
 Expected outcome: The item follows the native permissions, attunement limit and effect behavior. The stored denominations match the currency dialog. Restore item flags and coins.
 
@@ -143,3 +143,27 @@ Expected outcome: Native D&D restores the original actor data and token linkage.
 2. Detach the Owner's Paper sheet. Open one of the new native configuration dialogs and add a test item via the compendium. Close or cancel it, then reattach and confirm the sheet updates in place.
 
 Expected outcome: Native permissions apply in both windows. Child dialogs open with the sheet and document updates reach the detached and attached views. Remove the disposable item during fixture reset.
+
+## Execution record
+
+The GM smoke test used the Sqyre campaign on Foundry 14.370 and D&D 5e 6.1.1. It used the designated Player Character and temporarily changed Flumina's preparation and first-level slots. Her original preparation and slots were confirmed after the run. The table records what the live run exercised. Run the unverified steps on fixtures with the required data and permissions.
+
+| Case | Observed on PoC 1.1.0 unless noted | Remaining coverage |
+| --- | --- | --- |
+| SPELL-01 | Aid changed between Prepared and Unprepared. Flumina's Animal Friendship changed the Druid count from 5/6 to 6/6 and back. Cantrip and always-prepared rows had no toggle. | Observer, linked grants and independent casting sources. |
+| SPELL-02 | A first-level override showed 0/2 and cleared after reset. Native pips changed Flumina's slots. Her first- and second-level slots ended at 4/4 and 2/2. The native book showed Wisdom as primary. | Pact slots and switching the primary ability on a multiclass caster. |
+| ITEM-01 | Imported Arrow and Aid from a compendium. Created a named consumable and an original spell. Both views updated and the disposable entries were removed. In 1.1.2, closing the picker after checking a row left the quantity at one. | Cancel both original document creation variants after entering data. |
+| ITEM-02 | Pending live drag coverage. | Scroll creation, nested containers, cycle rejection and transfer between fixtures. |
+| ITEM-03 | Set a test stack to four. The default split made two stacks of two. Duplication made a separate entry. Cancelling deletion preserved the item and confirming removed it. | Split at a specified amount of one and manual changes to remaining uses. |
+| ITEM-04 | Changed the test balance from 0 to 3 gp in Manage inventory and restored 0 gp. The native currency manager opened. | Conversion, attunement, identification and their associated effects. |
+| LEVEL-01 | Selecting Fighter opened the eight-step native wizard. Confirming cancellation left the actor at level 0 with no class entry. | Completing choices and verifying granted class, species, background, subclass and feat entries. |
+| LEVEL-02 | Pending live advancement coverage. | Level up/down, editing a prior choice and XP in an XP-enabled fixture. |
+| EFFECT-01 | Poisoned switched on and off and appeared in the Paper summary. Exhaustion changed from 0 to 1 and back. | Custom effect lifecycle and linked-token indicators. |
+| EFFECT-02 | The native Constitution concentration prompt produced a private roll. | Begin and end a spell's concentration on a disposable caster. |
+| COMBAT-01 | Paper showed a temporary maximum of 9 HP and the restored 0 HP. Hit Dice, Death Saves and Concentration configuration dialogs opened. | Persist and restore spent Hit Dice and death-save counters on a populated fixture. |
+| RECORD-01 | The biography editor opened. Appearance changes appeared on Paper and cleared after reset. | Rich-text biography and all personality fields as Owner and Observer. |
+| RECORD-02 | The Details, Ability settings, Special Traits, Movement and Senses editors displayed their native controls. | Save each changed proficiency and trait, then roll a tool check. |
+| LIST-01 | The Arrow favorite appeared in the native list and disappeared after cleanup. Native Inventory exposed filter, sort and group controls. | Reorder multiple favorites and combine search with list filters. |
+| OPTION-01 | Bastion and Renown controls were hidden on the level-zero test character. | Facility and faction operations on qualifying fixtures. |
+| OPTION-02 | Pending a transformed disposable linked-token fixture. | Restore the original form and verify the actor and token linkage. |
+| ACCESS-01 | The detached Paper opened HP configuration in its own window. In 1.1.2 the compendium stayed with the detached Paper and imported one Arrow. The reopened main window confirmed the inventory was empty after cleanup. | In-place reattachment and the Observer, limited and non-GM Owner paths. |
