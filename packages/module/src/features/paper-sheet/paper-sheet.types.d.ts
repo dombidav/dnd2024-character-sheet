@@ -27,6 +27,7 @@ export interface PaperStatChangeOptions {
 }
 
 export interface PaperActor extends Dnd5eCharacter {
+    readonly concentration?: { effects: ReadonlySet<unknown> };
     readonly spellcastingClasses?: Record<string, PaperSpellcastingClass>;
     readonly itemTypes: Partial<
         Record<
@@ -88,6 +89,11 @@ export interface PaperActor extends Dnd5eCharacter {
         },
         dialog: PaperRollDialog,
     ): Promise<unknown>;
+    rollConcentration(
+        config: { event: PointerEvent },
+        dialog: PaperRollDialog,
+    ): Promise<unknown>;
+    endConcentration(): Promise<unknown>;
     shortRest(): Promise<unknown>;
     longRest(): Promise<unknown>;
 }

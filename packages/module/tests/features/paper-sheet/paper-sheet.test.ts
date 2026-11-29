@@ -248,4 +248,19 @@ describe('Paper Character Sheet', () => {
         );
         expect(sheet.renderChild).toHaveBeenCalledExactlyOnceWith(dialog);
     });
+
+    it('passes concentration saving throws to the native actor', async () => {
+        registerPaperSheet();
+        const Sheet = registerSheet.mock.calls[0]![2];
+        const rollConcentration = vi.fn();
+        const sheet = new Sheet({ rollConcentration });
+        const event = {};
+        await Sheet.DEFAULT_OPTIONS.actions.paperRoll.call(sheet, event, {
+            dataset: { roll: 'concentration' },
+        });
+        expect(rollConcentration).toHaveBeenCalledExactlyOnceWith(
+            { event },
+            { sheet },
+        );
+    });
 });

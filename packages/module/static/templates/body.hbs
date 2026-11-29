@@ -105,12 +105,22 @@
                             <div><dt>Hit Dice</dt><dd>{{hitDice.value}} / {{hitDice.max}}</dd></div>
                             <div><dt>Death saves</dt><dd>{{death.success}} success · {{death.failure}} failure</dd></div>
                             <div><dt>Effects</dt><dd>{{#each effects}}{{this}}{{#unless @last}}, {{/unless}}{{else}}None{{/each}}</dd></div>
+                            {{#if hasConcentration}}<div><dt>Concentration</dt><dd>Active</dd></div>{{/if}}
                         </dl>
                         {{#if canEdit}}
                             <div class="paper-buttons paper-rest">
                                 <button type="button" data-action="paperRecovery" data-operation="short">Short Rest</button>
                                 <button type="button" data-action="paperRecovery" data-operation="long">Long Rest</button>
                                 <button type="button" data-action="paperRoll" data-roll="death">Death Save</button>
+                                <button type="button" data-action="paperRoll" data-roll="concentration">Concentration Save</button>
+                                {{#if hasConcentration}}<button type="button" data-action="paperRecovery" data-operation="concentration">End concentration</button>{{/if}}
+                            </div>
+                            <div class="paper-buttons paper-rest">
+                                <button type="button" data-action="paperActorConfig" data-config="hp">Configure HP</button>
+                                <button type="button" data-action="paperActorConfig" data-config="hitDice">Configure Hit Dice</button>
+                                <button type="button" data-action="paperActorConfig" data-config="death">Configure death saves</button>
+                                <button type="button" data-action="paperActorConfig" data-config="concentration">Configure concentration</button>
+                                <button type="button" data-action="paperWorkflow" data-workflow="effects">Manage effects and conditions</button>
                             </div>
                         {{/if}}
                     </details>
@@ -157,7 +167,7 @@
                                 {{#each slots}}<div><dt>{{#if isPact}}Pact {{/if}}Level {{level}}</dt><dd>{{value}} / {{max}}</dd></div>
                                 {{else}}<div><dd>No spell slots.</dd></div>{{/each}}
                             </dl>
-                            {{#if canEdit}}<div class="paper-buttons paper-rest"><button type="button" data-action="paperSpellSlots">Configure spell slots</button></div>{{/if}}
+                            {{#if canEdit}}<div class="paper-buttons paper-rest"><button type="button" data-action="paperActorConfig" data-config="slots">Configure spell slots</button></div>{{/if}}
                         </details>
                     </div>
                 {{else if isInventory}}

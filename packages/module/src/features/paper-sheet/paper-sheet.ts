@@ -63,6 +63,13 @@ const inventoryTypes = new Set([
 const identityTypes = new Set(['class', 'subclass', 'race', 'background']);
 const fields = 'input[data-paper-field]';
 const viewLinks = Object.entries(VIEWS);
+const actorConfigs = {
+    slots: 'SpellSlotsConfig',
+    hp: 'HitPointsConfig',
+    hitDice: 'HitDiceConfig',
+    death: 'DeathConfig',
+    concentration: 'ConcentrationConfig',
+};
 
 function isInput(target: EventTarget | null): target is HTMLInputElement {
     // A popped-out application's elements can have been created in another window.
@@ -111,7 +118,7 @@ export function registerPaperSheet(): void {
                 paperArtwork: PaperCharacterSheet.#toggleArtwork,
                 paperStat: PaperCharacterSheet.#configureStat,
                 paperWorkflow: PaperCharacterSheet.#openWorkflow,
-                paperSpellSlots: PaperCharacterSheet.#configureSlots,
+                paperActorConfig: PaperCharacterSheet.#openActorConfig,
                 paperAddItem: PaperCharacterSheet.#addItem,
                 paperCurrency: PaperCharacterSheet.#manageCurrency,
             },
@@ -331,6 +338,8 @@ export function registerPaperSheet(): void {
                     proficiency: signed(attributes.prof),
                     passivePerception: actor.system.skills.prc.passive,
                     hasInspiration: attributes.inspiration,
+                    hasConcentration:
+                        (actor.concentration?.effects.size ?? 0) > 0,
                     hitDice: attributes.hd,
                     death: attributes.death,
                     effects: actor.appliedEffects.map((effect) => effect.name),
@@ -859,6 +868,9 @@ export function registerPaperSheet(): void {
                             !this.actor.system.attributes.inspiration,
                     });
                     break;
+                case 'concentration':
+                    await this.actor.endConcentration();
+                    break;
             }
         }
 
@@ -872,6 +884,8 @@ export function registerPaperSheet(): void {
             const dialog = { sheet: this };
             if (target.dataset.roll === 'initiative') {
                 await this.actor.rollInitiativeDialog({ event }, dialog);
+            } else if (target.dataset.roll === 'concentration') {
+                await this.actor.rollConcentration({ event }, dialog);
             } else if (target.dataset.roll === 'death') {
                 await this.actor.rollDeathSave(
                     { event, legacy: false },
@@ -985,9 +999,18 @@ export function registerPaperSheet(): void {
                 );
         }
 
-        static async #configureSlots(this: PaperCharacterSheet): Promise<void> {
-            if (this.isEditable && this.#canReadStats)
-                await openActorConfig(this, this.actor, 'SpellSlotsConfig');
+        static async #openActorConfig(
+            this: PaperCharacterSheet,
+            _event: PointerEvent,
+            target: HTMLElement,
+        ): Promise<void> {
+            const key = target.dataset.config;
+            if (
+                this.isEditable &&
+                this.#canReadStats &&
+                hasKey(actorConfigs, key)
+            )
+                await openActorConfig(this, this.actor, actorConfigs[key]);
         }
 
         static async #addItem(
