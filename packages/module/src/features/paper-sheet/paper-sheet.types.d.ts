@@ -27,7 +27,7 @@ export interface PaperRenderState {
     canEdit: boolean;
     isEditing: boolean;
     isDark: boolean;
-    showContainers: boolean;
+    isContainerView: boolean;
     storageId: string;
     search: PaperSearchQueries;
     previews: WeakMap<PaperItem, { source: string; text: string }>;

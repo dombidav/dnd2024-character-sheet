@@ -38,6 +38,7 @@ class FakeActor {
     getFlag() {
         return this.chestOf;
     }
+    // boolean-name-exempt: Test stub for Foundry's Actor permission API.
     testUserPermission(user: { id: string }) {
         return user.id === this.ownerId;
     }

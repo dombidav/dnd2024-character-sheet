@@ -253,7 +253,7 @@ export async function preparePaperContext(
             locationById.get(state.storageId) ?? carriedGear;
         return {
             ...common,
-            showContainers: state.showContainers,
+            showContainers: state.isContainerView,
             locations: locations.map(
                 ({ id, name, capacity, originalName }) => ({
                     id,

@@ -173,7 +173,7 @@ export function registerPaperSheet(): void {
                 canEdit: this.isEditable,
                 isEditing: this.#isEditing,
                 isDark: partId === 'navigation' && this.#theme === 'dark',
-                showContainers: this.#showContainers,
+                isContainerView: this.#showContainers,
                 storageId: this.#storageId,
                 search: this.#search,
                 previews: this.#previews,
@@ -594,8 +594,8 @@ export function registerPaperSheet(): void {
         {
             label: 'Paper Character Sheet',
             types: ['character'],
-            makeDefault: false,
-            canBeDefault: false,
+            makeDefault: true,
+            canBeDefault: true,
         },
     );
 }

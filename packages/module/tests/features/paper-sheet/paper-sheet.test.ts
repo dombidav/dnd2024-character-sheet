@@ -66,7 +66,7 @@ describe('Paper Character Sheet', () => {
         vi.stubGlobal('game', { user: {} });
     });
 
-    it('registers only for character actors without replacing the default', () => {
+    it('registers Paper as the default only for player characters', () => {
         registerPaperSheet();
         expect(registerSheet).toHaveBeenCalledWith(
             Actor,
@@ -75,8 +75,8 @@ describe('Paper Character Sheet', () => {
             {
                 label: 'Paper Character Sheet',
                 types: ['character'],
-                makeDefault: false,
-                canBeDefault: false,
+                makeDefault: true,
+                canBeDefault: true,
             },
         );
     });
