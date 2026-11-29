@@ -101,7 +101,9 @@
                     <div class="vitals">
                         <div class="ac-stat">
                             <div class="shield-face">
-                                <span class="ac-value">16</span>
+                                <span class="ac-value" id="armor-class"
+                                    >17</span
+                                >
                                 <span class="eyebrow">Armor class</span>
                             </div>
                         </div>
@@ -309,7 +311,10 @@
                                         <span>Name</span><span>Attack</span
                                         ><span>Damage</span>
                                     </div>
-                                    <div class="action-row">
+                                    <div
+                                        class="action-row"
+                                        data-weapon="longbow"
+                                    >
                                         <button
                                             type="button"
                                             class="text-button"
@@ -334,7 +339,10 @@
                                             1d8 + 3<small>Piercing</small>
                                         </button>
                                     </div>
-                                    <div class="action-row">
+                                    <div
+                                        class="action-row"
+                                        data-weapon="shortsword"
+                                    >
                                         <button
                                             type="button"
                                             class="text-button"
@@ -696,7 +704,10 @@
                         </section>
                         <section class="panel inventory-attunement">
                             <h3>Attunement</h3>
-                            <p><strong>1</strong> <span>/ 3</span></p>
+                            <p>
+                                <strong id="attuned-items">1</strong>
+                                <span>/ 3</span>
+                            </p>
                         </section>
                     </div>
 

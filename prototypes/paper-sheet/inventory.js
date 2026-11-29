@@ -1,6 +1,7 @@
 globalThis.initializePaperInventory = function initializePaperInventory(
     entries,
     notify,
+    updateEquipment,
 ) {
     const doc = globalThis.document;
     const byId = (id) => doc.getElementById(id);
@@ -25,6 +26,12 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         capacity: 15000,
         icon: 11,
     };
+    const offCharacter = {
+        id: 'off-character',
+        name: 'Off-character',
+        icon: 11,
+    };
+    const storageDetail = 'Excluded from carried weight';
     const types = {
         backpack: {
             kind: 'backpack',
@@ -78,6 +85,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     const daggerSlots = 2;
     const containers = new Map([
         [carried.id, carried],
+        [offCharacter.id, offCharacter],
         [
             'trail-backpack',
             {
@@ -219,7 +227,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     let isAllItems = true;
     let comparedId = 'trail-backpack';
     let nextEntry = 0;
-    let loads = new Map();
+    let inventoryState;
     let onDialogChoice;
     let draggedId;
     let dropTarget;
@@ -263,46 +271,62 @@ globalThis.initializePaperInventory = function initializePaperInventory(
 
         const projectedLoads = new Map();
         const readyCounts = new Map();
+        const equippedIds = new Set();
+        const carriedIds = new Set();
+        const storedIds = new Set();
         let shields = 0;
         for (const entry of projected.values()) {
-            if (entry.id === carried.id) continue;
+            if (!entry.parentId) continue;
             const parent = projected.get(entry.parentId);
             const quantity = entry.quantity ?? 1;
-            if (entry.entryId === 'shield') {
-                shields += quantity;
-                if (shields > 1)
-                    return { issue: 'You can carry at most 1 shield.' };
-            }
             if (entry.kind === 'holding' && parent.kind !== 'backpack') {
                 return {
                     issue: 'A Bag of Holding must be stored inside a backpack.',
                 };
             }
-            if (parent.id === carried.id && entry.readyGroup !== 'unlimited') {
-                const group = entry.readyGroup ?? 'quick-use';
-                readyCounts.set(
-                    group,
-                    (readyCounts.get(group) ?? 0) + quantity,
-                );
+            if (parent.id === carried.id) {
+                if (entry.entryId && quantity) equippedIds.add(entry.entryId);
+                if (entry.readyGroup !== 'unlimited') {
+                    const group = entry.readyGroup ?? 'quick-use';
+                    readyCounts.set(
+                        group,
+                        (readyCounts.get(group) ?? 0) + quantity,
+                    );
+                }
             }
             const weight = ownWeight(entry);
+            let shouldCountWeight = true;
             for (
                 let store = parent;
                 store;
                 store = projected.get(store.parentId)
             ) {
-                projectedLoads.set(
-                    store.id,
-                    (projectedLoads.get(store.id) ?? 0) + weight,
-                );
+                if (store.id === offCharacter.id) {
+                    storedIds.add(entry.id);
+                    break;
+                }
+                if (shouldCountWeight) {
+                    projectedLoads.set(
+                        store.id,
+                        (projectedLoads.get(store.id) ?? 0) + weight,
+                    );
+                }
                 if (store.kind !== 'holding') continue;
                 if (entry.kind === 'holding') {
                     return {
                         issue: 'A Bag of Holding cannot be placed inside another Bag of Holding.',
                     };
                 }
-                // Extradimensional contents count against this bag's capacity only.
-                break;
+                // The bag stops the weight, but its location still applies to its contents.
+                shouldCountWeight = false;
+            }
+            if (!storedIds.has(entry.id) && entry.entryId && quantity) {
+                carriedIds.add(entry.entryId);
+                if (entry.entryId === 'shield') {
+                    shields += quantity;
+                    if (shields > 1)
+                        return { issue: 'You can carry at most 1 shield.' };
+                }
             }
         }
 
@@ -337,7 +361,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             }
             projectedLoads.set(store.id, weight);
         }
-        return { loads: projectedLoads };
+        return { loads: projectedLoads, equippedIds, carriedIds, storedIds };
     }
 
     function applyInventoryChanges(
@@ -356,7 +380,8 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         for (const entry of changes) {
             (entry.originalName ? containers : items).set(entry.id, entry);
         }
-        loads = result.loads;
+        inventoryState = result;
+        updateEquipment(result.equippedIds, result.carriedIds);
         return true;
     }
 
@@ -420,7 +445,9 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     }
 
     function capacity(store, isHidden = false) {
-        const weight = loads.get(store.id);
+        if (store === offCharacter)
+            return `<span class="inventory-storage-note">${storageDetail}</span>`;
+        const weight = inventoryState.loads.get(store.id);
         return `<span class="inventory-capacity">
             <span>${pounds(weight)} <span class="inventory-capacity-limit">/ ${pounds(store.capacity)} lb</span></span>
             <progress max="${store.capacity}" value="${weight}" ${isHidden ? 'aria-hidden="true"' : 'aria-label="' + escapeHtml(store.name) + ' capacity" aria-valuetext="' + pounds(weight) + ' of ' + pounds(store.capacity) + ' pounds"'}></progress>
@@ -442,17 +469,22 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     function itemCard(entry) {
         const isContainer = Boolean(entry.originalName);
         const isEquipped = entry.parentId === carried.id;
+        const isStored = inventoryState.storedIds.has(entry.id);
         const canToggleEquip =
-            isEquipped ||
-            entry.category === 'weapon' ||
-            entry.category === 'armor';
+            !isStored &&
+            (isEquipped ||
+                entry.category === 'weapon' ||
+                entry.category === 'armor');
         const name = escapeHtml(entry.name);
         const parent = containers.get(entry.parentId);
         const details = isContainer
             ? 'data-inventory-action="select" data-destination="' +
               entry.id +
               '"'
-            : 'data-entry="' + entry.entryId + '"';
+            : 'data-entry="' +
+              entry.entryId +
+              '"' +
+              (isStored ? ' data-stored' : '');
         return `<article class="inventory-item" draggable="true" data-stock-id="${entry.id}"${isContainer ? ' data-destination="' + entry.id + '"' : ''}>
             <span class="inventory-drag-handle" draggable="true" aria-hidden="true" title="Drag to another container">⠿</span>
             <button class="inventory-item-face" type="button" draggable="true" ${details} aria-label="${isContainer ? 'Open ' : 'Details for '}${name}">
@@ -464,7 +496,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 ${isContainer ? capacity(entry) : '<span>' + pounds(ownWeight(entry)) + ' lb</span>'}
                 ${canToggleEquip ? `<button class="inventory-equip" type="button" data-inventory-action="equip" aria-label="Equip ${name}" aria-pressed="${isEquipped}">${isEquipped ? 'Equipped' : 'Equip'}</button>` : ''}
             </div>
-            ${isAllItems ? `<p class="inventory-location${isEquipped ? ' is-equipped' : ''}"><span class="sr-only">Location </span>${displayName(parent)}</p>` : ''}
+            ${isAllItems ? `<p class="inventory-location${isEquipped ? ' is-equipped' : ''}"><span class="sr-only">Location </span>${displayName(parent)}${isStored && parent !== offCharacter ? ' · Off-character' : ''}</p>` : ''}
             <div class="inventory-item-actions">
                 <button type="button" class="outline inventory-move" data-inventory-action="move" aria-label="Move to for ${name}">Move to <span aria-hidden="true">↗</span></button>
                 ${
@@ -662,7 +694,10 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 ? quantity +
                       candidates
                           .map((store) => {
-                              const weight = `${pounds(loads.get(store.id))} / ${pounds(store.capacity)} lb`;
+                              const storage =
+                                  store === offCharacter
+                                      ? storageDetail
+                                      : `${pounds(inventoryState.loads.get(store.id))} / ${pounds(store.capacity)} lb`;
                               const change =
                                   store === carried
                                       ? 'Equip'
@@ -672,7 +707,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                               return choice(
                                   store.id,
                                   store,
-                                  [weight, change].filter(Boolean).join(' · '),
+                                  [storage, change].filter(Boolean).join(' · '),
                               );
                           })
                           .join('')
@@ -896,6 +931,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
 
     search.addEventListener('input', renderPanes);
     filter.addEventListener('change', renderPanes);
-    loads = inspectInventory().loads;
+    inventoryState = inspectInventory();
+    updateEquipment(inventoryState.equippedIds, inventoryState.carriedIds);
     render();
 };

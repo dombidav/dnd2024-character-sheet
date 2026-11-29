@@ -147,6 +147,13 @@
     font-size: 0.7rem;
 }
 
+.inventory-storage-note {
+    display: block;
+    margin-block-start: 0.25rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
 .inventory-original,
 .inventory-store .inventory-original,
 .inventory-choice .inventory-original {

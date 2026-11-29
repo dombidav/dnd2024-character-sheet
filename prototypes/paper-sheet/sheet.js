@@ -475,14 +475,14 @@ function notify(message) {
     }, 4300);
 }
 
-function showEntry(id) {
+function showEntry(id, isStored) {
     const [name, type, description, action] = entries[id];
     byId('dialog-title').textContent = name;
     byId('dialog-type').textContent = type;
     byId('dialog-description').textContent = description;
     const actions = byId('dialog-actions');
     actions.replaceChildren();
-    for (const label of action ? [action, 'Chat'] : ['Chat']) {
+    for (const label of action && !isStored ? [action, 'Chat'] : ['Chat']) {
         const button = doc.createElement('button');
         button.type = 'button';
         button.className = label === 'Chat' ? 'outline' : 'outline primary';
@@ -559,7 +559,7 @@ doc.addEventListener('click', (event) => {
         button.classList.toggle('is-on', isOn);
         button.textContent = isOn ? 'Prepared' : 'Prepare';
     } else if (dataset.entry) {
-        showEntry(dataset.entry);
+        showEntry(dataset.entry, 'stored' in dataset);
     } else if (dataset.preview) {
         if (dialog.open) dialog.close();
         notify(`${dataset.preview} · ${dataset.entryName} · Preview`);
@@ -577,4 +577,21 @@ doc.addEventListener('click', (event) => {
     }
 });
 
-globalThis.initializePaperInventory(entries, notify);
+const weaponRows = doc.querySelectorAll('[data-weapon]');
+const armorClass = byId('armor-class');
+const attunedItems = byId('attuned-items');
+const dexterityModifier = abilities.find(([name]) => name === 'Dexterity')[2];
+
+globalThis.initializePaperInventory(
+    entries,
+    notify,
+    (equippedIds, carriedIds) => {
+        const baseArmorClass = equippedIds.has('studded-leather') ? 12 : 10;
+        const shieldBonus = equippedIds.has('shield') ? 2 : 0;
+        armorClass.textContent =
+            baseArmorClass + dexterityModifier + shieldBonus;
+        attunedItems.textContent = carriedIds.has('silver-ring') ? '1' : '0';
+        for (const row of weaponRows)
+            row.hidden = !equippedIds.has(row.dataset.weapon);
+    },
+);
