@@ -292,10 +292,10 @@ export async function openPaperWorkflow(
             },
             { once: true },
         );
-        const startsInPlay = panel === 'spells' || panel === 'sidebar';
+        const shouldStartInPlay = panel === 'spells' || panel === 'sidebar';
         const renderOptions = {
             force: true,
-            mode: startsInPlay ? Base.MODES.PLAY : Base.MODES.EDIT,
+            mode: shouldStartInPlay ? Base.MODES.PLAY : Base.MODES.EDIT,
         };
         await host._renderChild(window, renderOptions);
     } finally {
