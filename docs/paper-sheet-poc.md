@@ -18,6 +18,8 @@ PoC 1.0.4 was installed in the Sqyre campaign. The designated test actor verifie
 
 In PoC 1.0.5, removing and re-equipping a shield changed AC from 15 to 13 and back to 15. Removing a weapon hid it from the Weapons & Cantrips list and re-equipping it restored the row. Both Character searches filtered independently, and the spell list showed the prepared and unprepared badges. The character's equipment and AC were restored and verified.
 
+PoC 1.1 adds direct spell preparation, compendium and original item acquisition, drag-and-drop, and item favorites. Paper opens focused D&D windows for spell slots and spellcasting, inventory and currency, advancement and experience, effects and recovery, biography and proficiencies, and eligible Bastion and Renown features. The character's assigned sheet remains Paper throughout. The [manual test cases](test-cases.md) cover these workflows and their cleanup steps.
+
 ## Install and test
 
 Build with `npm run build`. Install the contents of `dist/module` into `Data/modules/paper-character-sheet` on a Foundry host. Confirm that `module.json` sits at that path's root. Enable the module in a test world, then select **Paper Character Sheet** on the designated test actor. The registration leaves Foundry's default sheet selection in place.
@@ -34,6 +36,6 @@ Build with `npm run build`. Install the contents of `dist/module` into `Data/mod
 | Open via Swipe on a touch device with its own sheet disabled | The test character's selected sheet opens and touch gestures continue to work. Record the exact Swipe settings and browser version. |
 | Configure a linked test token to track HP and try AC as the second tracked attribute | Record what the native bars and HUD actually display and who can see each value. Visible on-token AC remains a PoC follow-up if native configuration only exposes it in the HUD. |
 
-The module uses ordinary document updates and the sheet render lifecycle. It relies on native data preparation and Activity handling. The first build renders the current view only and keeps section and scroll state for the lifetime of the sheet instance. Remaining work includes persistent window preferences, the full editing and item management flows, large-list profiling, and the live checks above.
+The module uses ordinary document updates and the sheet render lifecycle. It relies on native data preparation and Activity handling. Paper renders the current view and keeps section and scroll state for the lifetime of the sheet instance. Future work includes persistent Paper window preferences and large-list profiling.
 
 See the [Foundry sheet registration API](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.DocumentSheetConfig.html), [ApplicationV2 window API](https://foundryvtt.com/api/v14/classes/foundry.applications.api.ApplicationV2.html), and [D&D 5e 6.1.1 Item operations](https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/documents/item.mjs).
