@@ -14,7 +14,7 @@ function collection<T extends { id: string }>() {
 
 class FakeActor {
     readonly items = collection<FakeItem>();
-    readonly update = vi.fn<(data: object) => Promise<void>>(
+    readonly update = vi.fn<(data: object, options: object) => Promise<void>>(
         async () => undefined,
     );
     readonly isToken = false;
@@ -168,10 +168,10 @@ describe('Paper inventory Chest', () => {
         pc.ownerId = 'other';
         await vi.waitFor(() => {
             hooks.get('updateActor')!(pc, { ownership: {} });
-            expect(chest.update).toHaveBeenCalledWith({
-                'ownership.other': 3,
-                'ownership.-=player': null,
-            });
+            expect(chest.update).toHaveBeenCalledWith(
+                { ownership: { default: 0, other: 3 } },
+                { diff: false, recursive: false },
+            );
         });
         expect(createDocuments).toHaveBeenCalledTimes(1);
         expect(error).not.toHaveBeenCalled();

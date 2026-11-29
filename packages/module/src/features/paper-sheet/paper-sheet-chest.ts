@@ -100,14 +100,17 @@ async function ensureChest(actor: Actor) {
         if (chest && getChestOwnerId(chest) === id) {
             const update: Record<string, unknown> = {};
             if (chest.name !== name) update.name = name;
-            for (const [key, value] of Object.entries(ownership)) {
-                if (chest.ownership[key] !== value)
-                    update[`ownership.${key}`] = value;
+            const entries = Object.entries(ownership);
+            if (
+                entries.length !== Object.keys(chest.ownership).length ||
+                entries.some(([key, value]) => chest.ownership[key] !== value)
+            ) {
+                update.ownership = ownership;
             }
-            for (const key of Object.keys(chest.ownership)) {
-                if (!(key in ownership)) update[`ownership.-=${key}`] = null;
+            if (Object.keys(update).length) {
+                // Foundry validates ownership as a complete mapping and must drop former owners.
+                await chest.update(update, { diff: false, recursive: false });
             }
-            if (Object.keys(update).length) await chest.update(update);
             return;
         }
         const [created] = await globalThis.Actor.implementation.createDocuments(
