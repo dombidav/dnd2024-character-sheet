@@ -34,11 +34,11 @@ export interface PaperNativeSheet extends HandlebarsApplication {
     ): Promise<unknown>;
 }
 
-export interface PaperCompendiumBrowser {
-    selectOne(
-        options: { filters: { locked: { types: Set<string> } } },
-        renderOptions?: object,
-    ): Promise<string | null>;
+export interface PaperCompendiumBrowserClass {
+    new (options: {
+        filters: { locked: { types: Set<string> } };
+        selection: { min: 1; max: 1 };
+    }): ApplicationV2;
 }
 
 export interface PaperNativeSheetClass {

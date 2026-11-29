@@ -3,7 +3,7 @@ import { type HandlebarsRenderOptions } from '@client/applications/api/handlebar
 import { type ApplicationV2 } from '@client/applications/api/_module.mjs';
 import { hasKey } from './paper-sheet-data.ts';
 import {
-    type PaperCompendiumBrowser,
+    type PaperCompendiumBrowserClass,
     type PaperNativeSheet,
     type PaperNativeSheetClass,
     type PaperWorkflow,
@@ -212,23 +212,34 @@ async function browseForItem(
     const Browser: unknown = apps && Reflect.get(apps, 'CompendiumBrowser');
     if (
         typeof Browser !== 'function' ||
-        !('selectOne' in Browser) ||
-        typeof Browser.selectOne !== 'function'
+        !(Browser.prototype instanceof foundry.applications.api.ApplicationV2)
     )
         return;
     const types = new Set(sheet._addDocumentItemTypes(panel));
-    const window =
-        host instanceof foundry.applications.api.ApplicationV2
-            ? host.window
-            : undefined;
-    const windowId =
-        window && 'windowId' in window && typeof window.windowId === 'string'
-            ? window.windowId
-            : undefined;
-    const uuid = await (Browser as unknown as PaperCompendiumBrowser).selectOne(
-        { filters: { locked: { types } } },
-        windowId ? { window: { windowId } } : {},
+    const Constructor = Browser as PaperCompendiumBrowserClass;
+    const picker = new Constructor({
+        filters: { locked: { types } },
+        selection: { min: 1, max: 1 },
+    });
+    const closed = new Promise<void>((resolve) =>
+        picker.addEventListener('close', () => resolve(), { once: true }),
     );
+    let uuid: string | undefined;
+    const hook = 'dnd5e.compendiumBrowserSelection';
+    const subscription = Hooks.on(
+        hook,
+        (source: unknown, selected: unknown) => {
+            if (source !== picker || !(selected instanceof Set)) return;
+            const candidate: unknown = selected.values().next().value;
+            if (typeof candidate === 'string') uuid = candidate;
+        },
+    );
+    try {
+        await host._renderChild(picker);
+        await closed;
+    } finally {
+        Hooks.off(hook, subscription);
+    }
     if (!uuid || !actor.isOwner) return;
     const item = await foundry.utils.fromUuid(uuid);
     if (!(item instanceof Item) || !types.has(item.type)) return;
