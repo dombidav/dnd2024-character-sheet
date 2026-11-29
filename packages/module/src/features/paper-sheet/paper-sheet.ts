@@ -2,6 +2,7 @@ import { ResourceUtils } from '@template/dnd5e-core';
 import {
     type ApplicationClosingOptions,
     type ApplicationRenderContext,
+    type ApplicationRenderOptions,
 } from '@client/applications/_types.mjs';
 import { type ApplicationV2 as FoundryApplication } from '@client/applications/api/_module.mjs';
 import { type HandlebarsRenderOptions } from '@client/applications/api/handlebars-application.mjs';
@@ -9,7 +10,13 @@ import { type FilePickerConfiguration } from '@client/applications/apps/file-pic
 import { MODULE_ID } from '../../module-id.ts';
 import { settings } from '../../settings.ts';
 import { openStatEditor } from './paper-sheet-stats.ts';
-import { openActorConfig, openPaperWorkflow } from './paper-sheet-native.ts';
+import {
+    dropPaperItem,
+    openActorConfig,
+    openCurrencyManager,
+    openItemAcquisition,
+    openPaperWorkflow,
+} from './paper-sheet-native.ts';
 import {
     ABILITIES,
     FIELD_PATHS,
@@ -105,6 +112,8 @@ export function registerPaperSheet(): void {
                 paperStat: PaperCharacterSheet.#configureStat,
                 paperWorkflow: PaperCharacterSheet.#openWorkflow,
                 paperSpellSlots: PaperCharacterSheet.#configureSlots,
+                paperAddItem: PaperCharacterSheet.#addItem,
+                paperCurrency: PaperCharacterSheet.#manageCurrency,
             },
         };
 
@@ -149,10 +158,13 @@ export function registerPaperSheet(): void {
         }
 
         /** D&D roll and activity dialogs call this method to render in the sheet's window. */
-        _renderChild(app: FoundryApplication): Promise<FoundryApplication> {
+        _renderChild(
+            app: FoundryApplication,
+            options?: Partial<ApplicationRenderOptions>,
+        ): Promise<FoundryApplication> {
             // The installed type declarations omit the public v14 renderChild API.
-            if (hasChildRenderer(this)) return this.renderChild(app);
-            return app.render({ force: true });
+            if (hasChildRenderer(this)) return this.renderChild(app, options);
+            return app.render({ force: true, ...options });
         }
 
         protected override async _preparePartContext(
@@ -227,6 +239,12 @@ export function registerPaperSheet(): void {
                             ? inventoryTypes.has(item.type)
                             : identityTypes.has(item.type);
                 if (!isInView) continue;
+                if (
+                    view === 'inventory' &&
+                    item.system.container &&
+                    actor.items.has(item.system.container)
+                )
+                    continue;
                 const level = item.system.level;
                 const quantity = item.system.quantity;
                 const subtype = item.system.type?.value;
@@ -267,6 +285,9 @@ export function registerPaperSheet(): void {
                         preparation === 'Prepared' ||
                         preparation === 'Always prepared',
                     canEquip,
+                    isContainer:
+                        view === 'inventory' && item.type === 'container',
+                    canDrag: canEdit && item.isOwner,
                     isEquipped: canEquip && item.system.equipped === true,
                     preview: getItemPreview(item, isGM, this.#previews),
                     activityLabels:
@@ -356,6 +377,15 @@ export function registerPaperSheet(): void {
         ): Promise<void> {
             await super._onRender(context, options);
             this.element.dataset.paperTheme = this.#theme;
+        }
+
+        protected override async _onDrop(event: DragEvent): Promise<void> {
+            if (!this.isEditable || !this.#canReadStats) return;
+            const panel =
+                this.#view === 'inventory' || this.#view === 'spells'
+                    ? this.#view
+                    : 'features';
+            await dropPaperItem(this, this.actor, panel, event);
         }
 
         protected override _attachPartListeners(
@@ -956,6 +986,32 @@ export function registerPaperSheet(): void {
         static async #configureSlots(this: PaperCharacterSheet): Promise<void> {
             if (this.isEditable && this.#canReadStats)
                 await openActorConfig(this, this.actor, 'SpellSlotsConfig');
+        }
+
+        static async #addItem(
+            this: PaperCharacterSheet,
+            event: PointerEvent,
+            target: HTMLElement,
+        ): Promise<void> {
+            if (!this.isEditable || !this.#canReadStats) return;
+            const panel = target.dataset.workflow;
+            if (
+                panel === 'inventory' ||
+                panel === 'spells' ||
+                panel === 'features'
+            )
+                await openItemAcquisition(
+                    this,
+                    this.actor,
+                    panel,
+                    event,
+                    target,
+                );
+        }
+
+        static async #manageCurrency(this: PaperCharacterSheet): Promise<void> {
+            if (this.isEditable && this.#canReadStats)
+                await openCurrencyManager(this, this.actor);
         }
     }
 

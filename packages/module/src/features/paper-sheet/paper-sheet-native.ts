@@ -3,6 +3,8 @@ import { type HandlebarsRenderOptions } from '@client/applications/api/handlebar
 import { type ApplicationV2 } from '@client/applications/api/_module.mjs';
 import { hasKey } from './paper-sheet-data.ts';
 import {
+    type PaperCompendiumBrowser,
+    type PaperNativeSheet,
     type PaperNativeSheetClass,
     type PaperWorkflow,
 } from './paper-sheet-native.types.js';
@@ -64,6 +66,7 @@ const windows = new WeakMap<
     InstanceType<ReturnType<typeof makeWorkflowClass>>
 >();
 const opening = new WeakSet<PaperDialogHost>();
+const acquiring = new WeakSet<PaperDialogHost>();
 
 function makeWorkflowClass(Base: PaperNativeSheetClass) {
     return class PaperWorkflowWindow extends Base {
@@ -75,6 +78,7 @@ function makeWorkflowClass(Base: PaperNativeSheetClass) {
         constructor(
             readonly paperActor: PaperActor,
             readonly panel: PaperWorkflow,
+            readonly actionHost?: PaperDialogHost,
         ) {
             super({
                 document: paperActor,
@@ -82,6 +86,15 @@ function makeWorkflowClass(Base: PaperNativeSheetClass) {
                 position: { width: 760, height: 620 },
             });
             this.tabGroups.primary = panel;
+        }
+
+        override _renderChild(
+            app: ApplicationV2,
+            options?: Partial<ApplicationRenderOptions>,
+        ): Promise<unknown> {
+            return this.actionHost
+                ? this.actionHost._renderChild(app, options)
+                : super._renderChild(app, options);
         }
 
         override get title(): string {
@@ -119,6 +132,117 @@ function makeWorkflowClass(Base: PaperNativeSheetClass) {
             // Auxiliary editor resizing must not write to the native character sheet's saved dimensions.
         }
     };
+}
+
+function newNativeWorkflow(
+    actor: PaperActor,
+    panel: PaperWorkflow,
+    actionHost?: PaperDialogHost,
+) {
+    const Base = getCharacterSheet();
+    if (!Base) return;
+    workflowClass ??= makeWorkflowClass(Base);
+    return new workflowClass(actor, panel, actionHost);
+}
+
+export async function openItemAcquisition(
+    host: PaperDialogHost,
+    actor: PaperActor,
+    panel: 'inventory' | 'spells' | 'features',
+    event: PointerEvent,
+    target: HTMLElement,
+): Promise<void> {
+    if (!actor.isOwner || acquiring.has(host)) return;
+    const sheet = newNativeWorkflow(actor, panel, host);
+    if (!sheet) return;
+    acquiring.add(host);
+    const dialog = new foundry.applications.api.DialogV2({
+        window: { title: panel === 'spells' ? 'Add a spell' : 'Add an item' },
+        content:
+            '<p>Choose an entry from a compendium or create an original item.</p>',
+        buttons: [
+            {
+                action: 'browse',
+                label: 'Browse compendium',
+                default: true,
+                callback: () =>
+                    browseForItem(sheet, actor, panel, event, target),
+            },
+            {
+                action: 'create',
+                label: 'Create new',
+                callback: () => sheet._addDocument(event, target),
+            },
+            { action: 'cancel', label: 'Cancel' },
+        ],
+    });
+    dialog.addEventListener('close', () => acquiring.delete(host), {
+        once: true,
+    });
+    try {
+        await host._renderChild(dialog);
+    } catch (error) {
+        acquiring.delete(host);
+        throw error;
+    }
+}
+
+async function browseForItem(
+    sheet: PaperNativeSheet,
+    actor: PaperActor,
+    panel: string,
+    event: PointerEvent,
+    target: HTMLElement,
+): Promise<void> {
+    const apps = getApplications();
+    const Browser: unknown = apps && Reflect.get(apps, 'CompendiumBrowser');
+    if (
+        typeof Browser !== 'function' ||
+        !('selectOne' in Browser) ||
+        typeof Browser.selectOne !== 'function'
+    )
+        return;
+    const types = new Set(sheet._addDocumentItemTypes(panel));
+    const windowId = target
+        .closest('.application')
+        ?.getAttribute('data-window-id');
+    const uuid = await (Browser as unknown as PaperCompendiumBrowser).selectOne(
+        { filters: { locked: { types } } },
+        windowId ? { window: { detached: true, windowId } } : {},
+    );
+    if (!uuid || !actor.isOwner) return;
+    const item = await foundry.utils.fromUuid(uuid);
+    if (!(item instanceof Item) || !types.has(item.type)) return;
+    await sheet._onDropCreateItems(event, [item], { behavior: 'copy' });
+}
+
+export async function dropPaperItem(
+    host: PaperDialogHost,
+    actor: PaperActor,
+    panel: 'inventory' | 'spells' | 'features',
+    event: DragEvent,
+): Promise<void> {
+    if (!actor.isOwner) return;
+    const sheet = newNativeWorkflow(actor, panel, host);
+    if (sheet) await sheet._onDrop(event);
+}
+
+export async function openCurrencyManager(
+    host: PaperDialogHost,
+    actor: PaperActor,
+): Promise<void> {
+    const apps = getApplications();
+    if (!actor.isOwner || !apps) return;
+    const Config: unknown = Reflect.get(apps, 'CurrencyManager');
+    if (
+        typeof Config !== 'function' ||
+        !(Config.prototype instanceof foundry.applications.api.ApplicationV2)
+    )
+        return;
+    const Constructor = Config as new (options: {
+        document: PaperActor;
+    }) => ApplicationV2;
+    await host._renderChild(new Constructor({ document: actor }));
 }
 
 export async function openPaperWorkflow(

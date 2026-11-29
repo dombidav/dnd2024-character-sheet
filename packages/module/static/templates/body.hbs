@@ -2,7 +2,7 @@
     {{#if rows}}
         <ul class="paper-items">
             {{#each rows}}
-                <li data-item-id="{{id}}" data-paper-item="{{name}}"{{#if canEdit}} class="paper-item-editable"{{/if}}>
+                <li data-item-id="{{id}}" data-paper-item="{{name}}" class="{{#if canEdit}}paper-item-editable{{/if}}{{#if canDrag}} draggable{{/if}}{{#if isContainer}} container{{/if}}"{{#if canDrag}} draggable="true"{{/if}}>
                     {{#if img}}<img src="{{img}}" alt="" loading="lazy">{{/if}}
                     <div class="paper-item-title">
                         <div class="paper-item-heading">
@@ -167,7 +167,7 @@
                         </dl></section>
                         <section class="paper-panel"><h3>Coins</h3><dl class="paper-coins">
                             {{#each coins}}<div><dt>{{key}}</dt><dd>{{count}}</dd></div>{{/each}}
-                        </dl></section>
+                        </dl>{{#if canEdit}}<div class="paper-buttons paper-rest"><button type="button" data-action="paperCurrency">Manage coins</button></div>{{/if}}</section>
                     </div>
                 {{else}}
                     <div class="paper-column">
@@ -181,9 +181,9 @@
 
                 <section class="paper-column">
                     {{#if isSpells}}
-                        <div class="paper-section-heading"><h2>Spell list</h2>{{#if canEdit}}<button type="button" data-action="paperWorkflow" data-workflow="spells">Manage spellbook</button>{{/if}}</div>
+                        <div class="paper-section-heading"><h2>Spell list</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="spells">Add spell</button><button type="button" data-action="paperWorkflow" data-workflow="spells">Manage spellbook</button></div>{{/if}}</div>
                     {{else if isInventory}}
-                        <div class="paper-section-heading"><h2>Equipment</h2></div>
+                        <div class="paper-section-heading"><h2>Equipment</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="inventory">Add item</button><button type="button" data-action="paperWorkflow" data-workflow="inventory">Manage inventory</button></div>{{/if}}</div>
                     {{else}}
                         <div class="paper-section-heading"><h2>Backstory &amp; personality</h2></div>
                         <section class="paper-panel"><h3>Biography</h3>

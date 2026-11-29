@@ -4,6 +4,7 @@ import {
     type SkillKey,
 } from '@template/dnd5e-core';
 import { type ApplicationV2 } from '@client/applications/api/_module.mjs';
+import { type ApplicationRenderOptions } from '@client/applications/_types.mjs';
 import { type Collection } from '@common/utils/_module.mjs';
 
 export type PaperView = 'character' | 'spells' | 'inventory' | 'details';
@@ -139,6 +140,8 @@ export interface PaperItemRow {
     canTogglePreparation?: boolean;
     isEquipped?: boolean;
     canEquip?: boolean;
+    isContainer?: boolean;
+    canDrag?: boolean;
     preview?: string;
     activityLabels?: PaperActivityLabel[];
 }
@@ -154,11 +157,17 @@ export interface PaperRollDialog {
 }
 
 export interface PaperDialogHost {
-    _renderChild(app: ApplicationV2): Promise<unknown>;
+    _renderChild(
+        app: ApplicationV2,
+        options?: Partial<ApplicationRenderOptions>,
+    ): Promise<unknown>;
 }
 
 export interface NativeChildRenderer {
-    renderChild(app: ApplicationV2): Promise<ApplicationV2>;
+    renderChild(
+        app: ApplicationV2,
+        options?: Partial<ApplicationRenderOptions>,
+    ): Promise<ApplicationV2>;
 }
 
 export interface PaperItem {
@@ -169,6 +178,7 @@ export interface PaperItem {
             'some' | 'contents'
         >;
         quantity?: number;
+        container?: string | null;
         level?: number;
         type?: { value?: string };
         prepared?: number;
