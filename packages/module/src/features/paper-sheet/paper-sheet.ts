@@ -69,6 +69,8 @@ const actorConfigs = {
     hitDice: 'HitDiceConfig',
     death: 'DeathConfig',
     concentration: 'ConcentrationConfig',
+    movement: 'MovementSensesConfig',
+    senses: 'MovementSensesConfig',
 };
 
 function isInput(target: EventTarget | null): target is HTMLInputElement {
@@ -1010,7 +1012,14 @@ export function registerPaperSheet(): void {
                 this.#canReadStats &&
                 hasKey(actorConfigs, key)
             )
-                await openActorConfig(this, this.actor, actorConfigs[key]);
+                await openActorConfig(
+                    this,
+                    this.actor,
+                    actorConfigs[key],
+                    key === 'movement' || key === 'senses'
+                        ? { type: key }
+                        : undefined,
+                );
         }
 
         static async #addItem(

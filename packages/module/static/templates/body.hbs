@@ -188,6 +188,16 @@
                             <button type="button" data-action="paperWorkflow" data-workflow="features">Manage advancement</button>
                             {{#if hasExperience}}<button type="button" data-action="paperWorkflow" data-workflow="header">Edit experience</button>{{/if}}
                         </div>{{/if}}
+                        {{#if canEdit}}<section class="paper-panel">
+                            <h3>Traits and proficiencies</h3>
+                            <div class="paper-buttons paper-rest">
+                                <button type="button" data-action="paperWorkflow" data-workflow="details">Manage traits and proficiencies</button>
+                                <button type="button" data-action="paperWorkflow" data-workflow="abilityScores">Ability settings</button>
+                                <button type="button" data-action="paperWorkflow" data-workflow="specialTraits">Special traits</button>
+                                <button type="button" data-action="paperActorConfig" data-config="movement">Configure movement</button>
+                                <button type="button" data-action="paperActorConfig" data-config="senses">Configure senses</button>
+                            </div>
+                        </section>{{/if}}
                         <section class="paper-panel"><h3>Appearance</h3><img class="paper-detail-portrait" src="{{img}}" alt="" loading="lazy">
                             {{#if appearance}}<p class="paper-prose">{{appearance}}</p>{{/if}}
                             {{#if alignment}}<dl class="paper-facts"><div><dt>Alignment</dt><dd>{{alignment}}</dd></div></dl>{{/if}}
@@ -204,6 +214,7 @@
                         <div class="paper-section-heading"><h2>Backstory &amp; personality</h2></div>
                         <section class="paper-panel"><h3>Biography</h3>
                             {{#if biography}}<div class="paper-prose">{{{biography}}}</div>{{else}}<p class="paper-empty">No biography.</p>{{/if}}
+                            {{#if canEdit}}<div class="paper-buttons paper-rest"><button type="button" data-action="paperWorkflow" data-workflow="biography">Edit biography</button></div>{{/if}}
                         </section>
                     {{/if}}
                     <details open class="paper-panel" data-section="items">

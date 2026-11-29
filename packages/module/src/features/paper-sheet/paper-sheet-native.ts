@@ -283,7 +283,12 @@ export async function openActorConfig(
     name: string,
     options: object = {},
 ): Promise<void> {
-    const classes = getActorApps();
+    const apps = getApplications();
+    const shared = apps && 'shared' in apps && apps.shared;
+    const classes =
+        name === 'MovementSensesConfig' && shared && typeof shared === 'object'
+            ? shared
+            : getActorApps();
     if (!actor.isOwner || !classes) return;
     const Config: unknown = Reflect.get(classes, name);
     if (
