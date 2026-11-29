@@ -44,3 +44,7 @@ Each utility reference lists every function in its namespaces, explains edge cas
 - Source links are repository-relative. Keep this wiki with the repository when sharing it.
 
 The module registers `isVerbose` and `theme`. The entry point, lifecycle handlers, and settings are under [packages/module/src](../packages/module/src). See [AGENTS.md](../AGENTS.md) for contributor instructions.
+
+In **Inventory**, use **All items** for a searchable list with location tags or **Manage inventory** for the container view. **Move to** can move part of a stack. **Carried gear** equips an item and applies the easy-access limits. **Unpacked gear** and containers still count toward encumbrance. **Item tools** opens the native controls for workflows such as identification and attunement.
+
+The active GM automatically provisions a private **Chest** for each world character. Only character owners and GMs can access it from Paper. Chest transfers preserve nested containers and remove equipment and attunement from the stored items. Retrieve an item to use it or attune to it again. See [manual cases STORE-01 through STORE-03](test-cases.md#store-01-view-and-manage-containers).

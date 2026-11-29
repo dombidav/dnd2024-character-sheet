@@ -218,7 +218,7 @@
                     {{#if isSpells}}
                         <div class="paper-section-heading"><h2>Spell list</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="spells">Add spell</button><button type="button" data-action="paperWorkflow" data-workflow="spells">Manage spellbook</button></div>{{/if}}</div>
                     {{else if isInventory}}
-                        <div class="paper-section-heading"><h2>Equipment</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="inventory">Add item</button><button type="button" data-action="paperStorage" data-operation="add">Add container</button></div>{{/if}}</div>
+                        <div class="paper-section-heading"><h2>Equipment</h2>{{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperAddItem" data-workflow="inventory">Add item</button><button type="button" data-action="paperStorage" data-operation="add">Add container</button><button type="button" data-action="paperWorkflow" data-workflow="inventory">Item tools</button></div>{{/if}}</div>
                     {{else}}
                         <div class="paper-section-heading"><h2>Backstory &amp; personality</h2></div>
                         <section class="paper-panel"><h3>Biography</h3>
@@ -261,11 +261,9 @@
                         </div>
                     {{else}}
                     <details open class="paper-panel" data-section="items">
-                        <summary>{{#if isSpells}}Spellbook{{else if isInventory}}Items{{else}}Class, species &amp; background{{/if}}</summary>
+                        <summary>{{#if isSpells}}Spellbook{{else}}Class, species &amp; background{{/if}}</summary>
                         {{#if isSpells}}
                             {{#if rows}}{{> paperSearch key="spells" query=search.spells label="Search spells"}}{{/if}}
-                        {{else if isInventory}}
-                            {{#if rows}}{{> paperSearch key="inventory" query=search.inventory label="Search equipment"}}{{/if}}
                         {{/if}}
                         {{> paperRows}}
                         <p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>

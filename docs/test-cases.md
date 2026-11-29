@@ -54,7 +54,7 @@ Expected outcome: The split results are three and one. Remaining charges persist
 ### ITEM-04 Attunement, identification and money
 
 1. Identify a test magic item with the GM. Attune and unattune it as Owner, recording the actor's attunement total and any item-granted effect.
-2. Change a denomination in **Manage inventory** with the native window in Edit mode. Open **Manage coins** and exercise the conversion controls. Reopen Inventory.
+2. Change a denomination in **Item tools** with the native window in Edit mode. Open **Manage coins** and exercise the conversion controls. Reopen Inventory.
 
 Expected outcome: The item follows the native permissions, attunement limit and effect behavior. The stored denominations match the currency dialog. Restore item flags and coins.
 
@@ -143,7 +143,7 @@ Expected outcome: Settings persist on the correct actor or owning item. Prepared
 ### LIST-01 Favorites, filters and ordering
 
 1. Use the star buttons on two item rows. Open **Character > Favorites**, activate one, change their order and remove one. Check that the remaining entry still opens the intended item and that the star state follows the list.
-2. Open **Manage inventory** or **Manage spellbook**. Switch between available sort and group modes, then apply an equipment or preparation filter together with a text search. Clear the criteria.
+2. Open **Item tools** or **Manage spellbook**. Switch between available sort and group modes, then apply an equipment or preparation filter together with a text search. Clear the criteria.
 
 Expected outcome: Favorite identity and order persist. Actions work on the intended entry. Filters combine correctly and clearing them restores the full list. Restore the initial favorites and view preferences.
 

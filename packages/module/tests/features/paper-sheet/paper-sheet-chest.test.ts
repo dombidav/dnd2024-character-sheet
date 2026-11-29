@@ -14,7 +14,9 @@ function collection<T extends { id: string }>() {
 
 class FakeActor {
     readonly items = collection<FakeItem>();
-    readonly update = vi.fn(async (_data: object) => undefined);
+    readonly update = vi.fn<(data: object) => Promise<void>>(
+        async () => undefined,
+    );
     readonly isToken = false;
     isOwner = true;
     ownership: Record<string, number> = { default: 0 };
@@ -64,9 +66,11 @@ class FakeItem {
 }
 
 describe('Paper inventory Chest', () => {
-    const actors = collection<FakeActor>();
+    let actors = collection<FakeActor>();
     const hooks = new Map<string, (...args: unknown[]) => void>();
-    const modifyBatch = vi.fn(async (_operations: object[]) => undefined);
+    const modifyBatch = vi.fn<(operations: object[]) => Promise<void>>(
+        async () => undefined,
+    );
     const createDocuments = vi.fn(
         async ([data]: {
             name: string;
@@ -89,6 +93,8 @@ describe('Paper inventory Chest', () => {
     beforeEach(() => {
         vi.resetModules();
         vi.clearAllMocks();
+        actors = collection<FakeActor>();
+        hooks.clear();
         gameUser.isActiveGM = true;
         vi.stubGlobal(
             'Actor',

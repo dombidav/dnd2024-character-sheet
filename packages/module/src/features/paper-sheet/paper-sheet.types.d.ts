@@ -10,6 +10,29 @@ import { type PaperContainerCapacity } from './paper-sheet-inventory.types.js';
 
 export type PaperView = 'character' | 'spells' | 'inventory' | 'details';
 
+export type PaperSearchQueries = Record<
+    'actions' | 'class-features' | 'spells' | 'inventory',
+    string
+>;
+
+export interface PaperInputPermissions {
+    canEdit(): boolean;
+    canReadStats(): boolean;
+    isEditing(): boolean;
+}
+
+export interface PaperRenderState {
+    view: PaperView;
+    canReadStats: boolean;
+    canEdit: boolean;
+    isEditing: boolean;
+    isDark: boolean;
+    showContainers: boolean;
+    storageId: string;
+    search: PaperSearchQueries;
+    previews: WeakMap<PaperItem, { source: string; text: string }>;
+}
+
 export type PaperField = 'name' | 'hp' | 'tempHp';
 
 export type PaperStat =
