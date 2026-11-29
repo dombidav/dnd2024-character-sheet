@@ -205,6 +205,67 @@ const entries = {
         'Adventuring gear',
         'A small brass compass with a hinged cover.',
     ],
+    shield: ['Shield', 'Shield', 'A wooden shield with a steel rim.'],
+    dagger: [
+        'Dagger',
+        'Simple melee weapon',
+        'A short blade with a leather grip.',
+        'Use',
+    ],
+    handaxe: [
+        'Handaxe',
+        'Simple melee weapon',
+        'A compact axe with a wooden handle.',
+        'Use',
+    ],
+    greataxe: [
+        'Greataxe',
+        'Two-Handed weapon',
+        'A heavy axe with a long haft.',
+        'Use',
+    ],
+    longsword: [
+        'Longsword',
+        'Versatile weapon',
+        'A straight blade with a two-handed grip.',
+        'Use',
+    ],
+    'travelers-clothes': [
+        'Traveler’s Clothes',
+        'Clothes',
+        'A sturdy shirt and trousers for travel.',
+    ],
+    'leather-belt': ['Leather Belt', 'Belt', 'A belt with a brass buckle.'],
+    'iron-helmet': ['Iron Helmet', 'Helmet', 'A close-fitting iron helmet.'],
+    'travel-boots': ['Travel Boots', 'Boots', 'Sturdy boots with worn soles.'],
+    'silver-ring': ['Silver Ring', 'Ring', 'A plain silver band.'],
+    'travel-cloak': [
+        'Travel Cloak',
+        'Cloak',
+        'An oiled cloak with a deep hood.',
+    ],
+    'amber-amulet': ['Amber Amulet', 'Amulet', 'An amber pendant on a cord.'],
+    'leather-gloves': [
+        'Leather Gloves',
+        'Gloves',
+        'A pair of soft leather gloves.',
+    ],
+    'leather-bracers': [
+        'Leather Bracers',
+        'Bracers',
+        'Leather guards worn on the forearms.',
+    ],
+    quiver: ['Quiver', 'Ammunition container', 'A leather case for arrows.'],
+    'arcane-crystal': [
+        'Arcane Crystal',
+        'Spellcasting focus',
+        'A small crystal used as an Arcane Focus.',
+    ],
+    'spell-scroll': [
+        'Spell Scroll',
+        'Consumable',
+        'A vellum scroll tied with thread.',
+    ],
 };
 
 const spells = [

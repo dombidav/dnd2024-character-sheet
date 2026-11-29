@@ -14,6 +14,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     const filter = byId('item-filter');
     const dialog = byId('inventory-dialog');
     const dialogContent = byId('inventory-dialog-content');
+    const dismiss = byId('inventory-dialog-dismiss');
     const reducedMotion = globalThis.matchMedia(
         '(prefers-reduced-motion: reduce)',
     );
@@ -26,13 +27,55 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     };
     const types = {
         backpack: {
+            kind: 'backpack',
             originalName: 'Backpack',
             tare: 500,
             capacity: 3000,
             icon: 9,
+            readyGroup: 'backpack',
         },
-        pouch: { originalName: 'Pouch', tare: 100, capacity: 600, icon: 10 },
+        pouch: {
+            kind: 'pouch',
+            originalName: 'Pouch',
+            tare: 100,
+            capacity: 600,
+            icon: 10,
+            readyGroup: 'pouch',
+        },
+        'component-pouch': {
+            kind: 'pouch',
+            originalName: 'Component Pouch',
+            tare: 200,
+            capacity: 600,
+            icon: 10,
+            readyGroup: 'pouch',
+        },
+        holding: {
+            kind: 'holding',
+            originalName: 'Bag of Holding',
+            tare: 500,
+            capacity: 50000,
+            icon: 9,
+        },
     };
+    const readyLimits = {
+        'large-weapon': [1, 'two-handed or Versatile weapon'],
+        'one-handed': [2, 'one-handed items, including a shield'],
+        'quick-use': [6, 'quick-use items'],
+        armor: [1, 'suit of armor'],
+        clothes: [1, 'set of clothes'],
+        belt: [1, 'belt'],
+        helmet: [1, 'helmet'],
+        boots: [1, 'pair of boots'],
+        ring: [2, 'rings'],
+        cloak: [1, 'cloak'],
+        neck: [1, 'necklace or amulet'],
+        gloves: [1, 'pair of gloves'],
+        bracers: [1, 'pair of bracers'],
+        backpack: [1, 'backpack'],
+        pouch: [2, 'pouches, including Component Pouches'],
+    };
+    const daggerSlots = 2;
     const containers = new Map([
         [carried.id, carried],
         [
@@ -53,39 +96,129 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 parentId: carried.id,
             },
         ],
+        [
+            'bag-of-holding',
+            {
+                ...types.holding,
+                id: 'bag-of-holding',
+                name: 'Bag of Holding',
+                parentId: 'trail-backpack',
+            },
+        ],
+        [
+            'component-pouch',
+            {
+                ...types['component-pouch'],
+                id: 'component-pouch',
+                name: 'Component Pouch',
+                parentId: 'trail-backpack',
+            },
+        ],
     ]);
     // Store mock weights in hundredths of a pound so an exact capacity stays valid.
     const items = new Map(
         [
-            ['longbow', 'weapon', 200, 1, 0, carried.id],
-            ['shortsword', 'weapon', 200, 1, 1, carried.id],
-            ['studded-leather', 'armor', 1300, 1, 2, carried.id],
-            ['arrows', 'gear', 5, 20, 3, carried.id],
-            ['waterskin', 'gear', 500, 1, 12, carried.id],
-            ['bedroll', 'gear', 700, 1, 4, 'trail-backpack'],
+            ['longbow', 'weapon', 200, 1, 0, carried.id, 'large-weapon'],
+            ['shortsword', 'weapon', 200, 1, 1, carried.id, 'one-handed'],
+            ['shield', 'armor', 600, 1, null, carried.id, 'one-handed'],
+            ['dagger', 'weapon', 100, 1, 15, carried.id, 'small-weapon'],
+            [
+                'handaxe',
+                'weapon',
+                200,
+                1,
+                null,
+                'bag-of-holding',
+                'small-weapon',
+            ],
+            [
+                'greataxe',
+                'weapon',
+                700,
+                1,
+                null,
+                'bag-of-holding',
+                'large-weapon',
+            ],
+            [
+                'longsword',
+                'weapon',
+                300,
+                1,
+                1,
+                'bag-of-holding',
+                'large-weapon',
+            ],
+            ['studded-leather', 'armor', 1300, 1, 2, carried.id, 'armor'],
+            ['travelers-clothes', 'gear', 400, 1, null, carried.id, 'clothes'],
+            ['leather-belt', 'gear', 100, 1, null, carried.id, 'belt'],
+            ['iron-helmet', 'armor', 200, 1, null, 'bag-of-holding', 'helmet'],
+            ['travel-boots', 'gear', 200, 1, null, carried.id, 'boots'],
+            ['silver-ring', 'gear', 5, 1, null, carried.id, 'ring'],
+            ['travel-cloak', 'gear', 200, 1, null, 'bag-of-holding', 'cloak'],
+            ['amber-amulet', 'gear', 25, 1, null, carried.id, 'neck'],
+            ['leather-gloves', 'gear', 50, 1, null, 'bag-of-holding', 'gloves'],
+            [
+                'leather-bracers',
+                'gear',
+                50,
+                1,
+                null,
+                'bag-of-holding',
+                'bracers',
+            ],
+            ['quiver', 'gear', 100, 1, 3, carried.id, 'unlimited'],
+            ['arrows', 'gear', 5, 20, 3, carried.id, 'unlimited'],
+            ['waterskin', 'gear', 500, 1, 12, 'trail-backpack'],
+            ['bedroll', 'gear', 700, 1, 4, 'bag-of-holding'],
             ['rope', 'gear', 500, 1, 6, 'trail-backpack'],
             ['lantern', 'gear', 200, 1, 7, 'trail-backpack'],
-            ['rations', 'consumable', 200, 3, 8, 'trail-backpack'],
-            ['healing-potion', 'consumable', 50, 2, 5, 'belt-pouch'],
+            ['rations', 'consumable', 200, 3, 8, 'bag-of-holding'],
+            ['healing-potion', 'consumable', 50, 4, 5, 'belt-pouch'],
+            [
+                'ready-potions',
+                'consumable',
+                50,
+                3,
+                5,
+                carried.id,
+                'quick-use',
+                'healing-potion',
+            ],
+            ['arcane-crystal', 'gear', 100, 1, null, 'belt-pouch'],
+            ['spell-scroll', 'consumable', 10, 1, 14, 'belt-pouch'],
             ['compass', 'gear', 50, 1, 13, 'belt-pouch'],
-        ].map(([id, category, unitWeight, quantity, icon, parentId]) => [
-            id,
-            {
+        ].map(
+            ([
                 id,
                 category,
                 unitWeight,
                 quantity,
                 icon,
                 parentId,
-                name: entries[id][0],
-            },
-        ]),
+                readyGroup,
+                entryId = id,
+            ]) => [
+                id,
+                {
+                    id,
+                    category,
+                    unitWeight,
+                    quantity,
+                    icon,
+                    parentId,
+                    readyGroup,
+                    entryId,
+                    name: entries[entryId][0],
+                },
+            ],
+        ),
     );
 
     let activeId = carried.id;
     let isAllItems = true;
     let comparedId = 'trail-backpack';
-    let nextContainer = 1;
+    let nextEntry = 0;
     let loads = new Map();
     let onDialogChoice;
     let draggedId;
@@ -94,10 +227,8 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     const pounds = (weight) =>
         (weight / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
     const findEntry = (id) => items.get(id) ?? containers.get(id);
-    const entryWeight = (entry) =>
-        'quantity' in entry
-            ? entry.unitWeight * entry.quantity
-            : entry.tare + loads.get(entry.id);
+    const ownWeight = (entry) =>
+        'quantity' in entry ? entry.unitWeight * entry.quantity : entry.tare;
     const htmlEntities = {
         '&': '&amp;',
         '<': '&lt;',
@@ -125,57 +256,158 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         );
     }
 
-    function storagePath(id) {
-        const path = [];
+    function inspectInventory(changes = [], removedId) {
+        const projected = new Map([...containers, ...items]);
+        if (removedId) projected.delete(removedId);
+        for (const entry of changes) projected.set(entry.id, entry);
+
+        const projectedLoads = new Map();
+        const readyCounts = new Map();
+        let shields = 0;
+        for (const entry of projected.values()) {
+            if (entry.id === carried.id) continue;
+            const parent = projected.get(entry.parentId);
+            const quantity = entry.quantity ?? 1;
+            if (entry.entryId === 'shield') {
+                shields += quantity;
+                if (shields > 1)
+                    return { issue: 'You can carry at most 1 shield.' };
+            }
+            if (entry.kind === 'holding' && parent.kind !== 'backpack') {
+                return {
+                    issue: 'A Bag of Holding must be stored inside a backpack.',
+                };
+            }
+            if (parent.id === carried.id && entry.readyGroup !== 'unlimited') {
+                const group = entry.readyGroup ?? 'quick-use';
+                readyCounts.set(
+                    group,
+                    (readyCounts.get(group) ?? 0) + quantity,
+                );
+            }
+            const weight = ownWeight(entry);
+            for (
+                let store = parent;
+                store;
+                store = projected.get(store.parentId)
+            ) {
+                projectedLoads.set(
+                    store.id,
+                    (projectedLoads.get(store.id) ?? 0) + weight,
+                );
+                if (store.kind !== 'holding') continue;
+                if (entry.kind === 'holding') {
+                    return {
+                        issue: 'A Bag of Holding cannot be placed inside another Bag of Holding.',
+                    };
+                }
+                // Extradimensional contents count against this bag's capacity only.
+                break;
+            }
+        }
+
+        for (const [group, [max, label]] of Object.entries(readyLimits)) {
+            if ((readyCounts.get(group) ?? 0) > max) {
+                return { issue: `You can ready at most ${max} ${label}.` };
+            }
+        }
+        // Count dedicated gear first. Daggers and handaxes can use the remaining
+        // quick-use places before taking any of the remaining one-handed places.
+        const unassignedDaggers = Math.max(
+            0,
+            (readyCounts.get('small-weapon') ?? 0) - daggerSlots,
+        );
+        const quickUseFree =
+            readyLimits['quick-use'][0] - (readyCounts.get('quick-use') ?? 0);
+        const oneHandedFree =
+            readyLimits['one-handed'][0] - (readyCounts.get('one-handed') ?? 0);
+        if (Math.max(0, unassignedDaggers - quickUseFree) > oneHandedFree) {
+            return {
+                issue: 'Daggers and handaxes use the 2 dagger slots first, then quick-use slots, then one-handed slots. All compatible slots are full.',
+            };
+        }
+
+        for (const store of projected.values()) {
+            if (store.capacity === undefined) continue;
+            const weight = projectedLoads.get(store.id) ?? 0;
+            if (weight > store.capacity) {
+                return {
+                    issue: `${store.name} can hold at most ${pounds(store.capacity)} lb.`,
+                };
+            }
+            projectedLoads.set(store.id, weight);
+        }
+        return { loads: projectedLoads };
+    }
+
+    function applyInventoryChanges(
+        changes,
+        removedId,
+        result = inspectInventory(changes, removedId),
+    ) {
+        if (result.issue) {
+            showRestriction(result.issue);
+            return false;
+        }
+        if (removedId) {
+            containers.delete(removedId);
+            items.delete(removedId);
+        }
+        for (const entry of changes) {
+            (entry.originalName ? containers : items).set(entry.id, entry);
+        }
+        loads = result.loads;
+        return true;
+    }
+
+    function planMove(entry, destination, amount = entry.quantity) {
+        if (!destination) return { issue: 'The destination is unavailable.' };
+        if (entry.parentId === destination.id)
+            return { issue: 'The item is already there.' };
         for (
-            let store = containers.get(id);
+            let store = destination;
             store;
             store = containers.get(store.parentId)
         ) {
-            path.push(store.id);
+            if (store.id === entry.id)
+                return {
+                    issue: 'A container cannot be placed inside itself or one of its sub-containers.',
+                };
         }
-        return path;
-    }
-
-    function measureLoads() {
-        loads = new Map([...containers.keys()].map((id) => [id, 0]));
-        for (const entry of items.values()) {
-            for (const id of storagePath(entry.parentId)) {
-                loads.set(
-                    id,
-                    loads.get(id) + entry.unitWeight * entry.quantity,
-                );
-            }
-        }
-        for (const store of containers.values()) {
-            for (const id of storagePath(store.parentId)) {
-                loads.set(id, loads.get(id) + store.tare);
-            }
-        }
-    }
-
-    function moveIssue(entry, destination) {
-        if (!destination) return 'Destination is unavailable';
-        if (entry.parentId === destination.id) return 'Already here';
-        const destinationPath = storagePath(destination.id);
-        if (destinationPath.includes(entry.id))
-            return 'Cannot move inside this container';
-        const previousPath = storagePath(entry.parentId);
-        const weight = entryWeight(entry);
-        const full = fullStorage(
-            destinationPath.filter((id) => !previousPath.includes(id)),
-            weight,
-        );
-        return full ? containers.get(full).name + ' has no room' : '';
-    }
-
-    function fullStorage(path, weight) {
-        return path.find(
-            (id) => loads.get(id) + weight > containers.get(id).capacity,
-        );
+        const isItem = 'quantity' in entry;
+        const isPartial = isItem && amount < entry.quantity;
+        const stack =
+            isItem &&
+            [...items.values()].find(
+                (item) =>
+                    item.parentId === destination.id &&
+                    item.entryId === entry.entryId,
+            );
+        const hasNewStack = isPartial && !stack;
+        const moved = {
+            ...entry,
+            id:
+                stack?.id ??
+                (hasNewStack ? `entry-${nextEntry + 1}` : entry.id),
+            parentId: destination.id,
+        };
+        if (isItem) moved.quantity = amount + (stack?.quantity ?? 0);
+        const changes = isPartial
+            ? [{ ...entry, quantity: entry.quantity - amount }, moved]
+            : [moved];
+        const removedId = stack && !isPartial ? entry.id : undefined;
+        return {
+            ...inspectInventory(changes, removedId),
+            changes,
+            removedId,
+            moved,
+            hasNewStack,
+        };
     }
 
     function artwork(icon) {
+        if (icon === null)
+            return '<span class="inventory-art inventory-art-placeholder" aria-hidden="true">✧</span>';
         const left = ((icon % 4) * 100) / 3;
         const top = (Math.floor(icon / 4) * 100) / 3;
         return (
@@ -220,7 +452,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             ? 'data-inventory-action="select" data-destination="' +
               entry.id +
               '"'
-            : 'data-entry="' + entry.id + '"';
+            : 'data-entry="' + entry.entryId + '"';
         return `<article class="inventory-item" draggable="true" data-stock-id="${entry.id}"${isContainer ? ' data-destination="' + entry.id + '"' : ''}>
             <span class="inventory-drag-handle" draggable="true" aria-hidden="true" title="Drag to another container">⠿</span>
             <button class="inventory-item-face" type="button" draggable="true" ${details} aria-label="${isContainer ? 'Open ' : 'Details for '}${name}">
@@ -229,7 +461,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 <strong>${displayName(entry)}</strong>
             </button>
             <div class="inventory-item-meta">
-                ${isContainer ? capacity(entry) : '<span>' + pounds(entryWeight(entry)) + ' lb</span>'}
+                ${isContainer ? capacity(entry) : '<span>' + pounds(ownWeight(entry)) + ' lb</span>'}
                 ${canToggleEquip ? `<button class="inventory-equip" type="button" data-inventory-action="equip" aria-label="Equip ${name}" aria-pressed="${isEquipped}">${isEquipped ? 'Equipped' : 'Equip'}</button>` : ''}
             </div>
             ${isAllItems ? `<p class="inventory-location${isEquipped ? ' is-equipped' : ''}"><span class="sr-only">Location </span>${displayName(parent)}</p>` : ''}
@@ -336,13 +568,10 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             ?.focus({ preventScroll: true });
     }
 
-    function moveEntry(entry, destination) {
-        const issue = moveIssue(entry, destination);
-        if (issue) {
-            notify(issue);
-            return;
-        }
-
+    function moveEntry(entry, destination, amount = entry.quantity) {
+        const plan = planMove(entry, destination, amount);
+        if (!applyInventoryChanges(plan.changes, plan.removedId, plan)) return;
+        if (plan.hasNewStack) nextEntry += 1;
         const cardSelector = `[data-stock-id="${entry.id}"]`;
         const renderedView = isAllItems ? allItems : panes;
         const previous = renderedView
@@ -350,12 +579,12 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             ?.getBoundingClientRect();
         const wasEquipped = entry.parentId === carried.id;
         const isEquipped = destination === carried;
-        entry.parentId = destination.id;
         if (!isAllItems) selectStorage(destination.id);
-        measureLoads();
         render();
 
-        const card = renderedView.querySelector(cardSelector);
+        const card = renderedView.querySelector(
+            `[data-stock-id="${plan.moved.id}"]`,
+        );
         card?.querySelector('[data-inventory-action="move"]')?.focus({
             preventScroll: true,
         });
@@ -380,15 +609,27 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 : isEquipped
                   ? ' and equipped'
                   : ' and unequipped';
-        notify(`${entry.name} moved to ${destination.name}${equipmentChange}.`);
+        const label =
+            amount < entry.quantity ? `${amount} × ${entry.name}` : entry.name;
+        notify(`${label} moved to ${destination.name}${equipmentChange}.`);
     }
 
-    function showDialog(title, content, onChoose) {
+    function showDialog(title, content, onChoose, dismissLabel = 'Cancel') {
         byId('inventory-dialog-title').textContent = title;
         dialogContent.innerHTML = content;
+        dismiss.textContent = dismissLabel;
         dialog.returnValue = '';
         onDialogChoice = onChoose;
         dialog.showModal();
+    }
+
+    function showRestriction(message) {
+        showDialog(
+            'Inventory limit',
+            `<p>${escapeHtml(message)}</p>`,
+            undefined,
+            'OK',
+        );
     }
 
     dialog.addEventListener('close', () => {
@@ -397,41 +638,62 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         if (dialog.returnValue) choose?.(dialog.returnValue);
     });
 
-    function choice(value, entry, detail, isDisabled = false) {
-        return `<button type="submit" class="inventory-choice" value="${value}" ${isDisabled ? 'disabled' : ''}>
+    function choice(value, entry, detail) {
+        return `<button type="submit" class="inventory-choice" value="${value}">
             ${artwork(entry.icon)}<span><strong>${displayName(entry)}</strong><small>${escapeHtml(detail)}</small></span>
         </button>`;
     }
 
     function chooseDestination(entry) {
+        const isAdding = !entry.parentId;
         const candidates = [...containers.values()].filter(
             (store) => store.id !== entry.id && store.id !== entry.parentId,
         );
+        const quantity =
+            entry.quantity > 1
+                ? `<div class="inventory-move-amount">
+            <label for="inventory-move-quantity">Quantity to move</label>
+            <input type="number" id="inventory-move-quantity" inputmode="numeric" required min="1" max="${entry.quantity}" value="${entry.quantity}">
+        </div>`
+                : '';
         showDialog(
-            `Move ${entry.name} to…`,
+            `${isAdding ? 'Place' : 'Move'} ${entry.name} ${isAdding ? 'in…' : 'to…'}`,
             candidates.length
-                ? candidates
-                      .map((store) => {
-                          const issue = moveIssue(entry, store);
-                          const weight = `${pounds(loads.get(store.id))} / ${pounds(store.capacity)} lb`;
-                          const change =
-                              store === carried
-                                  ? 'Equip'
-                                  : entry.parentId === carried.id
-                                    ? 'Unequip'
-                                    : '';
-                          return choice(
-                              store.id,
-                              store,
-                              [weight, issue || change]
-                                  .filter(Boolean)
-                                  .join(' · '),
-                              Boolean(issue),
-                          );
-                      })
-                      .join('')
+                ? quantity +
+                      candidates
+                          .map((store) => {
+                              const weight = `${pounds(loads.get(store.id))} / ${pounds(store.capacity)} lb`;
+                              const change =
+                                  store === carried
+                                      ? 'Equip'
+                                      : entry.parentId === carried.id
+                                        ? 'Unequip'
+                                        : '';
+                              return choice(
+                                  store.id,
+                                  store,
+                                  [weight, change].filter(Boolean).join(' · '),
+                              );
+                          })
+                          .join('')
                 : '<p>Add another container to move this item.</p>',
-            (id) => moveEntry(entry, containers.get(id)),
+            (id) => {
+                if (!isAdding) {
+                    moveEntry(
+                        entry,
+                        containers.get(id),
+                        byId('inventory-move-quantity')?.valueAsNumber,
+                    );
+                    return;
+                }
+                if (!applyInventoryChanges([{ ...entry, parentId: id }]))
+                    return;
+                nextEntry += 1;
+                selectStorage(entry.id);
+                activateInventoryTab(tabs[1]);
+                focusStore();
+                notify(`${entry.name} added.`);
+            },
         );
     }
 
@@ -444,20 +706,16 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                         key,
                         type,
                         `${pounds(type.capacity)} lb capacity · ${pounds(type.tare)} lb empty`,
-                        loads.get(carried.id) + type.tare > carried.capacity,
                     ),
                 )
                 .join(''),
             (key) => {
                 const type = types[key];
-                const id = `container-${++nextContainer}`;
-                const name = type.originalName;
-                containers.set(id, { ...type, id, name, parentId: carried.id });
-                selectStorage(id);
-                measureLoads();
-                activateInventoryTab(tabs[1]);
-                focusStore();
-                notify(`${name} added.`);
+                chooseDestination({
+                    ...type,
+                    id: `entry-${nextEntry + 1}`,
+                    name: type.originalName,
+                });
             },
         );
     }
@@ -496,14 +754,16 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             `<p>${contents.length ? 'Its contents will move to ' + escapeHtml(parent.name) + '.' : 'This container is empty.'}</p>
              <button class="outline inventory-confirm" type="submit" value="remove">Remove container</button>`,
             () => {
-                for (const item of contents) item.parentId = parent.id;
-                containers.delete(store.id);
+                const changes = contents.map((entry) => ({
+                    ...entry,
+                    parentId: parent.id,
+                }));
+                if (!applyInventoryChanges(changes, store.id)) return;
                 if (comparedId === store.id) comparedId = undefined;
                 selectStorage(parent.id);
                 comparedId ??= [...containers.values()].find(
                     (entry) => entry.originalName,
                 )?.id;
-                measureLoads();
                 render();
                 focusStore();
                 notify(`${store.name} removed.`);
@@ -550,21 +810,11 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             else moveEntry(entry, carried);
         } else if (action === 'increment' || action === 'decrement') {
             const isIncreasing = action === 'increment';
-            if (isIncreasing) {
-                const full = fullStorage(
-                    storagePath(entry.parentId),
-                    entry.unitWeight,
-                );
-                if (full) {
-                    notify(`${containers.get(full).name} has no room.`);
-                    return;
-                }
-            }
-            entry.quantity = Math.max(
+            const quantity = Math.max(
                 0,
                 entry.quantity + (isIncreasing ? 1 : -1),
             );
-            measureLoads();
+            if (!applyInventoryChanges([{ ...entry, quantity }])) return;
             render();
             const next = (isAllItems ? allItems : panes).querySelector(
                 `[data-stock-id="${entry.id}"] [data-inventory-action="${action}"]`,
@@ -593,7 +843,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     });
 
     function clearTarget() {
-        dropTarget?.classList.remove('is-drop-ready');
+        dropTarget?.classList.remove('is-drop-ready', 'is-drop-blocked');
         dropTarget = undefined;
     }
 
@@ -613,19 +863,14 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         if (dropTarget !== target) {
             clearTarget();
             dropTarget = target;
-            target.classList.toggle(
-                'is-drop-ready',
-                !moveIssue(
-                    findEntry(draggedId),
-                    containers.get(target.dataset.destination),
-                ),
+            const { issue } = planMove(
+                findEntry(draggedId),
+                containers.get(target.dataset.destination),
             );
+            target.classList.add(issue ? 'is-drop-blocked' : 'is-drop-ready');
         }
-        event.dataTransfer.dropEffect = target.classList.contains(
-            'is-drop-ready',
-        )
-            ? 'move'
-            : 'none';
+        // Keep blocked drop targets reachable so the drop can explain the rule.
+        event.dataTransfer.dropEffect = 'move';
     });
 
     view.addEventListener('dragleave', (event) => {
@@ -651,6 +896,6 @@ globalThis.initializePaperInventory = function initializePaperInventory(
 
     search.addEventListener('input', renderPanes);
     filter.addEventListener('change', renderPanes);
-    measureLoads();
+    loads = inspectInventory().loads;
     render();
 };
