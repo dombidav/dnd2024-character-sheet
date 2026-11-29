@@ -359,16 +359,25 @@ function connectFilter(listId, inputId, filterId, emptyId) {
 connectFilter('spell-list', 'spell-search', 'spell-filter', 'no-spells');
 connectFilter('item-list', 'item-search', 'item-filter', 'no-items');
 
-function updateHp() {
-    const max = Number(hp.max);
-    hpMeter.value = Math.max(0, Math.min(max, hp.valueAsNumber || 0));
-    hpMeter.textContent = `${hpMeter.value} of ${max}`;
+function commitHp() {
+    const input = hp.value.trim().replace(/^−/, '-');
+    if (/^[+-]?[0-9]+$/.test(input)) {
+        const amount = Number(input);
+        if (Number.isSafeInteger(amount)) {
+            const isDelta = input.startsWith('+') || input.startsWith('-');
+            const next = isDelta ? hpMeter.value + amount : amount;
+            hpMeter.value = Math.max(0, Math.min(hpMeter.max, next));
+            hpMeter.textContent = `${hpMeter.value} of ${hpMeter.max}`;
+        }
+    }
+    hp.value = String(hpMeter.value);
 }
 
-hp.addEventListener('input', updateHp);
-hp.addEventListener('change', () => {
-    updateHp();
-    hp.value = hpMeter.value;
+hp.addEventListener('blur', commitHp);
+hp.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    hp.blur();
 });
 
 byId('temp-hp').addEventListener('change', (event) => {
@@ -469,14 +478,12 @@ doc.addEventListener('click', (event) => {
             ? 'Hunter’s Mark'
             : 'Inactive';
     } else if (dataset.hpStep) {
-        hp.value = Math.max(
-            0,
-            Math.min(
-                Number(hp.max),
-                (hp.valueAsNumber || 0) + Number(dataset.hpStep),
-            ),
-        );
-        updateHp();
+        // Apply any open draft first, then use the same blur path for the step.
+        hp.blur();
+        hp.focus({ preventScroll: true });
+        hp.value = dataset.hpStep;
+        hp.blur();
+        button.focus({ preventScroll: true });
     } else if ('pip' in dataset) {
         togglePressed(button);
         const group = button.parentElement;

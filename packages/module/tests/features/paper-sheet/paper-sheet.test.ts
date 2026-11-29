@@ -5,11 +5,17 @@ import { MODULE_ID } from '../../../src/module-id.ts';
 class NativeSheet {
     isEditable = true;
     renderChild = vi.fn(async (app: object) => app);
+    render = vi.fn();
 
     constructor(readonly actor: object) {}
 
     async _preparePartContext(_part: string, context: object) {
         return context;
+    }
+
+    _attachPartListeners(part: string, html: object): void;
+    _attachPartListeners(): void {
+        return;
     }
 }
 
@@ -20,6 +26,11 @@ const registerSheet = vi.fn<
         sheet: typeof NativeSheet & {
             DEFAULT_OPTIONS: {
                 actions: {
+                    paperView(
+                        this: NativeSheet,
+                        event: object,
+                        target: object,
+                    ): Promise<void>;
                     paperRoll(
                         this: NativeSheet,
                         event: object,
@@ -93,6 +104,51 @@ describe('Paper Character Sheet', () => {
         });
     });
 
+    it('blurs on Enter and commits the signed HP draft against the latest HP', async () => {
+        registerPaperSheet();
+        const Sheet = registerSheet.mock.calls[0]![2];
+        const hp = { value: 40, effectiveMax: 58 };
+        const update = vi.fn(async () => {
+            hp.value = 20;
+        });
+        const sheet = new Sheet({
+            system: { attributes: { hp } },
+            testUserPermission: () => true,
+            update,
+        });
+        const listeners = new Map<string, (event: object) => void>();
+        const input = {
+            nodeName: 'INPUT',
+            dataset: { paperField: 'hp' },
+            defaultValue: '40',
+            value: '-12',
+            isConnected: true,
+            matches: () => true,
+            blur() {
+                listeners.get('blur')!({ target: this });
+            },
+        };
+        const event = { target: input, key: 'Enter', preventDefault: vi.fn() };
+        sheet._attachPartListeners('summary', {
+            addEventListener: (
+                name: string,
+                listener: (event: object) => void,
+            ) => listeners.set(name, listener),
+        });
+
+        listeners.get('change')!(event);
+        expect(update).not.toHaveBeenCalled();
+        expect(input.value).toBe('-12');
+
+        hp.value = 32;
+        listeners.get('keydown')!(event);
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+        expect(update).toHaveBeenCalledExactlyOnceWith({
+            'system.attributes.hp.value': 20,
+        });
+        await vi.waitFor(() => expect(input.value).toBe('20'));
+    });
+
     it('keeps item sharing separate from native resource consumption and checks edit permission', async () => {
         registerPaperSheet();
         const Sheet = registerSheet.mock.calls[0]![2];
@@ -126,6 +182,45 @@ describe('Paper Character Sheet', () => {
         sheet.isEditable = false;
         await paperItem.call(sheet, event, target);
         expect(use).toHaveBeenCalledOnce();
+    });
+
+    it('updates the embedded equipment state and ignores stale or unsupported toggles', async () => {
+        registerPaperSheet();
+        const Sheet = registerSheet.mock.calls[0]![2];
+        // The mocked field keeps the native D&D property name.
+        const system: { [key: string]: unknown } = { equipped: false };
+        const update = vi.fn(async (patch: Record<string, unknown>) => {
+            system.equipped = patch['system.equipped'];
+        });
+        const item = {
+            type: 'equipment',
+            isOwner: true,
+            system,
+            update,
+            displayCard: vi.fn(),
+            use: vi.fn(),
+        };
+        const sheet = new Sheet({
+            items: new Map([['shield', item]]),
+            testUserPermission: () => true,
+        });
+        const { paperView, paperItem } = Sheet.DEFAULT_OPTIONS.actions;
+        await paperView.call(sheet, {}, { dataset: { view: 'inventory' } });
+        const target = {
+            dataset: { operation: 'equip', equipped: 'true' },
+            closest: () => ({ dataset: { itemId: 'shield' } }),
+        };
+        await paperItem.call(sheet, {}, target);
+        await paperItem.call(sheet, {}, target);
+        expect(update).toHaveBeenCalledExactlyOnceWith({
+            'system.equipped': true,
+        });
+        target.dataset.equipped = 'false';
+        await paperItem.call(sheet, {}, target);
+        expect(update).toHaveBeenNthCalledWith(2, { 'system.equipped': false });
+        delete system.equipped;
+        await paperItem.call(sheet, {}, target);
+        expect(update).toHaveBeenCalledTimes(2);
     });
 
     it('lets the native roll dialog open as a child of this sheet', async () => {

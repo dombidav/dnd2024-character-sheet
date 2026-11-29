@@ -1,9 +1,11 @@
 import { type AbilityKey, type SkillKey } from '@template/dnd5e-core';
 import {
     type PaperActivity,
+    type PaperActivityLabel,
     type PaperActor,
     type PaperField,
     type PaperItem,
+    type PaperSkillRow,
 } from './paper-sheet.types.js';
 
 export const ABILITIES = {
@@ -65,23 +67,78 @@ export function hasKey<T extends object>(
     return key !== undefined && Object.hasOwn(object, key);
 }
 
-export function getPreparedChecks(actor: PaperActor) {
-    return {
-        abilities: ABILITY_ROWS.map(({ key, label }) => {
-            const ability = actor.system.abilities[key];
-            return {
-                key,
-                label,
-                score: ability.value,
-                check: signed(ability.mod),
-                save: signed(ability.save.value),
-            };
-        }),
-        skills: SKILL_ROWS.map(({ key, label }) => ({
+export function getPreparedChecks(actor: PaperActor, isEditing: boolean) {
+    const skills = new Map<AbilityKey, PaperSkillRow[]>();
+    for (const { key, label } of SKILL_ROWS) {
+        const { ability, value, total } = actor.system.skills[key];
+        const row = {
             key,
             label,
-            modifier: signed(actor.system.skills[key].total),
-        })),
+            modifier: signed(total),
+            isProficient: value >= 1,
+        };
+        const group = skills.get(ability);
+        if (group) group.push(row);
+        else skills.set(ability, [row]);
+    }
+    const abilities = ABILITY_ROWS.map(({ key, label }) => {
+        const ability = actor.system.abilities[key];
+        return {
+            key,
+            label,
+            score: ability.value,
+            sourceScore: isEditing ? getAbilityScore(actor, key) : undefined,
+            check: signed(ability.mod),
+            save: signed(ability.save.value),
+            isSaveProficient: ability.proficient >= 1,
+            skills: skills.get(key),
+        };
+    });
+    return [abilities.slice(0, 3), abilities.slice(3)];
+}
+
+export function getAbilityScore(actor: PaperActor, key: AbilityKey): number {
+    const value: unknown = foundry.utils.getProperty(
+        actor._source,
+        `system.abilities.${key}.value`,
+    );
+    return typeof value === 'number'
+        ? value
+        : actor.system.abilities[key].value;
+}
+
+export function parseHitPoints(
+    raw: string,
+    current: number,
+    max: number,
+): number | undefined {
+    const input = raw.trim().replace(/^−/, '-');
+    if (!/^[+-]?[0-9]+$/.test(input)) return;
+    const amount = Number(input);
+    if (!Number.isSafeInteger(amount)) return;
+    const next =
+        input.startsWith('+') || input.startsWith('-')
+            ? current + amount
+            : amount;
+    return Math.max(0, Math.min(max, next));
+}
+
+export function getCharacterIdentity(actor: PaperActor) {
+    const {
+        itemTypes,
+        system: { details },
+    } = actor;
+    return {
+        classes: itemTypes.class
+            ?.map((item) => item.name)
+            .filter(Boolean)
+            .join(' / '),
+        subclasses: itemTypes.subclass
+            ?.map((item) => item.name)
+            .filter(Boolean)
+            .join(' / '),
+        species: details.race?.name ?? itemTypes.race?.[0]?.name,
+        background: details.background?.name ?? itemTypes.background?.[0]?.name,
     };
 }
 
@@ -105,6 +162,93 @@ export function canUseItem(item: PaperItem): boolean {
             (activity: PaperActivity) => activity.canUse,
         ) ?? false
     );
+}
+
+export function getSpellPreparation(item: PaperItem): string {
+    const { level, prepared, canPrepare } = item.system;
+    if (!level) return 'Cantrip';
+    if (prepared === 2) return 'Always prepared';
+    if (!canPrepare) return 'Preparation not required';
+    return prepared === 1 ? 'Prepared' : 'Unprepared';
+}
+
+export function isCombatItem(type: string, item: PaperItem): boolean {
+    return (
+        (type === 'weapon' && item.system.equipped === true) ||
+        (type === 'spell' && item.system.level === 0)
+    );
+}
+
+export function getActivityLabels(item: PaperItem): PaperActivityLabel[] {
+    const rows: PaperActivityLabel[] = [];
+    for (const activity of item.system.activities?.contents ?? []) {
+        if (activity.isHidden || !activity.labels) continue;
+        const attack = activity.labels.toHit;
+        const damage = activity.labels.damages
+            ?.map((part) => part.label || part.formula)
+            .filter(Boolean)
+            .join(' + ');
+        if (attack || damage)
+            rows.push({ name: activity.name, attack, damage: damage ?? '' });
+    }
+    if (rows.length === 1) delete rows[0]?.name;
+    return rows;
+}
+
+export function formatPreviewText(text: string): string {
+    return text
+        .replace(
+            /@([a-z]+)\[((?:[^[\]]|\[[^\]]*\])*)\](?:\{([^}]+)\})?/gi,
+            (_match, type: string, reference: string, label?: string) => {
+                if (label) return label;
+                if (/^(?:uuid|compendium|embed)$/i.test(type)) return '';
+                const [name, , display] = reference.split('|');
+                return display || name || '';
+            },
+        )
+        .replace(
+            /&reference\[(?:\w+=)?([^\]]+)\](?:\{([^}]+)\})?/gi,
+            (_match, reference: string, label?: string) => label || reference,
+        )
+        .replace(
+            /\[\[([^\]]+)\]\](?:\{([^}]+)\})?/g,
+            (_match, formula: string, label?: string) =>
+                label ||
+                formula.replace(/^\/\w+\s+/, '').replace(/\s+\w+=.*$/, ''),
+        )
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+export function getItemPreview(
+    item: PaperItem,
+    isGM: boolean,
+    cache: WeakMap<PaperItem, { source: string; text: string }>,
+): string {
+    const { description } = item.system;
+    const source =
+        (item.system.identified === false && !isGM
+            ? description?.unidentified
+            : description?.value) ?? '';
+    if (!source) return '';
+    const cached = cache.get(item);
+    if (cached?.source === source) return cached.text;
+    // Inert markup prevents previews from loading embedded assets or displaying GM-only sections.
+    const template = document.createElement('template');
+    template.innerHTML = source.replace(
+        /<(?:br\b[^>]*|\/(?:p|div|li|h[1-6]|tr))>/gi,
+        '$& ',
+    );
+    for (const node of template.content.querySelectorAll(
+        '.secret, script, style, template',
+    ))
+        node.remove();
+    const text = foundry.applications.ux.TextEditor.implementation.truncateText(
+        formatPreviewText(template.content.textContent ?? ''),
+        { maxLength: 150, splitWords: true },
+    );
+    cache.set(item, { source, text });
+    return text;
 }
 
 export function getFieldValue(actor: PaperActor, field: PaperField): string {

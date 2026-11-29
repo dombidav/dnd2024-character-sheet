@@ -1,8 +1,22 @@
 # Paper Character Sheet proof of concept
 
-The first build registers a selectable sheet for character actors. It uses Foundry's native ActorSheetV2 and window controls. The compact summary stays visible while switching between Character, Spells, Inventory, and Details. Edit mode enables the character name field. HP and Temp HP accept edits in either mode and save on leaving the field or pressing Enter. The Item Edit action opens the native Item Sheet.
+The module registers a selectable sheet for character actors. It uses Foundry's native ActorSheetV2 and window controls. The sheet uses a paper-inspired layout with light and dark themes and keeps the portrait and vital statistics visible across Character, Spells, Inventory, and Details. Edit mode enables the character name field. The Item Edit action opens the native Item Sheet.
 
-The test campaign was upgraded to Foundry 14.370 and D&D 5e 6.1.1. Swipe 2.12.4 is installed. The Character view measured three columns at 1300 px and one at 350 px, with no horizontal overflow in either case. Inventory navigation worked in a detached window. With PoC 1.0.1 active, Temp HP was saved with Enter and restored. The Strength Check prompt opened inside the detached window and produced a private roll card. Touch testing with Swipe and tests involving populated weapon, spell, and feature lists are still pending.
+Current HP commits on blur in both Play and Edit mode. Pressing Enter also blurs the field. Type `-12` to subtract 12 from the current HP, `+8` to add 8, or `30` to set it to 30. The sheet clamps HP between zero and the effective maximum.
+
+In Edit mode, ability score inputs save base scores to the actor. The initiative, passive perception, proficiency bonus, AC, and walking speed editors show the system value and its components. A number or deterministic Foundry formula creates a named Active Effect for that stat. Clear the override to restore the automatic value. Proficiency resolves before checks and attacks are prepared, so its formula can refer to base actor data such as `@details.level`.
+
+Sheet Configuration sets the document theme when the sheet opens. The toolbar can also switch themes in the open sheet. Clicking the portrait opens Foundry's image viewer in Play mode and Tokenizer 2 in Edit mode when its API is available. The native file picker is available when Tokenizer 2 is absent. The artwork toggle uses the D&D 5e portrait preference.
+
+The Character view lists equipped weapons and cantrips, using the attack and damage labels prepared by D&D 5e. The Weapons & Cantrips and Class Features searches filter their own sections by name. Spell cards show preparation status beside the spell name. The Inventory tab shows Equip or Unequip for items that support equipment state. These controls update the embedded item and D&D 5e recalculates AC from the new equipment. Owner item cards open the native item sheet, with short plain-text description previews where available.
+
+The Sqyre test campaign runs Foundry 14.370 and D&D 5e 6.1.1 with Swipe 2.12.4. With PoC 1.0.2 installed, the Character view measured three columns at 1300 px and one at 337 px, with no horizontal overflow in either case. Both themes, all four views, and the native Strength Check dialog opened on the designated test actor. With a temporary maximum of 58 HP, signed healing, signed damage, and direct values saved on blur. The actor's original 0/0 HP was restored.
+
+PoC 1.0.1 also passed detached Inventory navigation, Temp HP editing with Enter, and a private Strength Check from the detached window. Touch testing with Swipe and resource-consumption tests for weapons, spells, and features are pending.
+
+PoC 1.0.4 was installed in the Sqyre campaign. The designated test actor verified native theme selection, the portrait viewer and artwork toggle, the Tokenizer 2 entry screen, Enter-to-blur, ability score updates, and all five stat overrides. AC and walking-speed formulas recalculated when Dexterity changed. The test values and effects were restored. A populated character sheet was used read-only to verify attack and damage labels, item previews, spell preparation states, and opening the native item sheet.
+
+In PoC 1.0.5, removing and re-equipping a shield changed AC from 15 to 13 and back to 15. Removing a weapon hid it from the Weapons & Cantrips list and re-equipping it restored the row. Both Character searches filtered independently, and the spell list showed the prepared and unprepared badges. The character's equipment and AC were restored and verified.
 
 ## Install and test
 
@@ -11,8 +25,8 @@ Build with `npm run build`. Install the contents of `dist/module` into `Data/mod
 | Test | Expected result |
 | --- | --- |
 | Open the same actor from the directory and a linked or unlinked token | The selected sheet opens for the correct document. Switching back to the system sheet preserves actor and item data. |
-| Resize the sheet to 1300 px and 350 px | Character has three columns at 1300 px and stacks at 350 px. Controls remain readable and the content has no horizontal overflow. |
-| Exercise HP, Temp HP, and a draft name with two clients | Both clients see committed changes. An unrelated update preserves the draft, focus, view and scroll. If the field's starting value has changed, the sheet shows the current value and asks the user to retry. |
+| Resize the sheet to 1300 px and below 350 px, then switch themes | Character has three columns at 1300 px and stacks at narrow widths. Current and maximum HP stack at narrow widths and the content has no horizontal overflow. |
+| Exercise HP, Temp HP, and a draft name with two clients | Both clients see committed changes. An unrelated update preserves the draft, focus, view and scroll. A signed HP change uses the current HP when the field loses focus. If Temp HP or the name has changed, the sheet shows the current value and asks the user to retry. |
 | Test Ability Check, Skill Check, and Saving Throw | Foundry and D&D handle native dialogs, modifiers and roll messages. |
 | Test Use and Chat on a weapon, a leveled spell and a limited-use feature | Use follows the native activity and resource dialogs, including activity selection. Chat produces one card and leaves slots, charges, quantity and effects unchanged. |
 | Use Pop-out and reattach | Tabs, editing, native item sheets, use and roll dialogs, styling, and document updates work in the correct window. |

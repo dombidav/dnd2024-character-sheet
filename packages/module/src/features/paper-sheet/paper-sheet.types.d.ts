@@ -10,17 +10,58 @@ export type PaperView = 'character' | 'spells' | 'inventory' | 'details';
 
 export type PaperField = 'name' | 'hp' | 'tempHp';
 
+export type PaperStat =
+    'initiative' | 'perception' | 'proficiency' | 'ac' | 'speed';
+
+export interface PaperStatChange {
+    key?: string;
+    type: string;
+    value: string;
+}
+
+export interface PaperStatChangeOptions {
+    replacementData?: Record<string, unknown>;
+    // boolean-name-exempt: Name used by Foundry's Active Effect handler API.
+    modifyTarget?: boolean;
+}
+
 export interface PaperActor extends Dnd5eCharacter {
+    readonly itemTypes: Partial<
+        Record<
+            'class' | 'subclass' | 'race' | 'background',
+            readonly PaperIdentityItem[]
+        >
+    >;
     system: Dnd5eCharacter['system'] & {
+        skills: Record<
+            SkillKey,
+            Dnd5eCharacter['system']['skills'][SkillKey] & {
+                ability: AbilityKey;
+                value: number;
+            }
+        >;
         attributes: Dnd5eCharacter['system']['attributes'] & {
             ac: { value: number };
             init: { total: number };
             movement: { speeds: { walk: number }; units: string };
+            hd: { value: number; max: number };
+            death: { success: number; failure: number };
+            encumbrance: { value: number; max: number };
+            spell: { abilityLabel?: string; attack: number; dc: number };
             // boolean-name-exempt: Native D&D actor attribute.
             inspiration: boolean;
         };
-        details: { level: number };
+        details: {
+            level: number;
+            appearance: string;
+            alignment: string;
+            biography: { value: string };
+            race?: PaperIdentityItem | null;
+            background?: PaperIdentityItem | null;
+        };
+        currency: Record<string, number>;
     };
+    getPreferredArtwork(): Promise<PaperArtwork>;
     rollAbilityCheck(
         config: { ability: AbilityKey; event: PointerEvent },
         dialog: PaperRollDialog,
@@ -33,6 +74,67 @@ export interface PaperActor extends Dnd5eCharacter {
         config: { skill: SkillKey; event: PointerEvent },
         dialog: PaperRollDialog,
     ): Promise<unknown>;
+    rollInitiativeDialog(
+        config: { event: PointerEvent },
+        dialog: PaperRollDialog,
+    ): Promise<unknown>;
+    rollDeathSave(
+        config: {
+            event: PointerEvent;
+            // boolean-name-exempt: D&D 5e uses this option to select its modern death save API.
+            legacy: false;
+        },
+        dialog: PaperRollDialog,
+    ): Promise<unknown>;
+    shortRest(): Promise<unknown>;
+    longRest(): Promise<unknown>;
+}
+
+export interface PaperArtwork {
+    src: string;
+    isToken: boolean;
+    isVideo: boolean;
+    isRandom: boolean;
+}
+
+export interface TokenizerApi {
+    openEditor(
+        actor: PaperActor,
+        token?: PaperActor['token'],
+    ): Promise<unknown>;
+}
+
+export interface PaperIdentityItem {
+    readonly name: string | null;
+}
+
+export interface PaperSkillRow {
+    key: SkillKey;
+    label: string;
+    modifier: string;
+    isProficient: boolean;
+}
+
+export interface PaperItemRow {
+    id: string | null;
+    name: string | null;
+    img: string | null;
+    subtitle: string;
+    level?: number;
+    canUse: boolean;
+    canEdit: boolean;
+    preparation?: string;
+    isPrepared?: boolean;
+    isEquipped?: boolean;
+    canEquip?: boolean;
+    preview?: string;
+    activityLabels?: PaperActivityLabel[];
+}
+
+export interface PaperActivityLabel {
+    name?: string;
+    attack?: string;
+    damage: string;
 }
 
 export interface PaperRollDialog {
@@ -49,9 +151,20 @@ export interface NativeChildRenderer {
 
 export interface PaperItem {
     system: {
-        activities?: Pick<Collection<string, PaperActivity>, 'some'>;
+        activities?: Pick<
+            Collection<string, PaperActivity>,
+            'some' | 'contents'
+        >;
         quantity?: number;
         level?: number;
+        type?: { value?: string };
+        prepared?: number;
+        canPrepare?: boolean;
+        // boolean-name-exempt: Native D&D item identification field.
+        identified?: boolean;
+        // boolean-name-exempt: Native D&D item equipment state.
+        equipped?: boolean;
+        description?: { value: string; unidentified?: string };
     };
     use(
         config: { event: PointerEvent },
@@ -62,6 +175,12 @@ export interface PaperItem {
 
 export interface PaperActivity {
     readonly canUse: boolean;
+    readonly isHidden: boolean;
+    readonly name: string;
+    readonly labels?: {
+        toHit?: string;
+        damages?: readonly { formula?: string; label?: string }[];
+    };
 }
 
 export interface PaperDraft {

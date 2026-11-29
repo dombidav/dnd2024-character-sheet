@@ -4,9 +4,14 @@
             <button type="button" data-action="paperView" data-view="{{id}}"{{#if isActive}} aria-current="page"{{/if}}>{{label}}</button>
         {{/each}}
     </div>
-    {{#if canEdit}}
-        <button type="button" class="paper-mode-button" data-action="paperMode" aria-pressed="{{isEditing}}">
-            {{#if isEditing}}Edit mode{{else}}Play mode{{/if}}
+    <div class="paper-toolbar">
+        <button type="button" data-action="paperTheme" aria-label="{{#if isDark}}Use light theme{{else}}Use dark theme{{/if}}">
+            {{#if isDark}}☼ Light{{else}}☾ Dark{{/if}}
         </button>
-    {{/if}}
+        {{#if canEdit}}
+            <button type="button" data-action="paperMode" aria-pressed="{{isEditing}}">
+                {{#if isEditing}}◆ Edit mode{{else}}◇ Play mode{{/if}}
+            </button>
+        {{/if}}
+    </div>
 </nav>

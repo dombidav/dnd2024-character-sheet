@@ -1,79 +1,194 @@
-<section class="paper-body{{#if isCharacter}} paper-character{{/if}}" data-paper-view="{{view}}">
+{{#*inline "paperRows"}}
+    {{#if rows}}
+        <ul class="paper-items">
+            {{#each rows}}
+                <li data-item-id="{{id}}" data-paper-item="{{name}}"{{#if canEdit}} class="paper-item-editable"{{/if}}>
+                    {{#if img}}<img src="{{img}}" alt="" loading="lazy">{{/if}}
+                    <div class="paper-item-title">
+                        <div class="paper-item-heading">
+                            <strong>{{name}}</strong>
+                            {{#if preparation}}<span class="paper-preparation" data-prepared="{{isPrepared}}">{{#if isPrepared}}<i class="fa-solid fa-check" aria-hidden="true"></i>{{/if}}{{preparation}}</span>{{/if}}
+                            {{#if canEquip}}<span class="paper-equipment" data-equipped="{{isEquipped}}">{{#if isEquipped}}Equipped{{else}}Unequipped{{/if}}</span>{{/if}}
+                        </div>
+                        {{#if subtitle}}<small>{{subtitle}}</small>{{/if}}
+                        {{#if preview}}<p class="paper-item-preview">{{preview}}</p>{{/if}}
+                        {{#each activityLabels}}
+                            <p class="paper-activity-label">{{#if name}}<strong>{{name}}</strong>{{/if}}{{#if attack}}<span>Attack <b>{{attack}}</b></span>{{/if}}{{#if damage}}<span>Damage <b>{{damage}}</b></span>{{/if}}</p>
+                        {{/each}}
+                    </div>
+                    {{#if canEdit}}
+                        <button type="button" class="paper-item-open" data-action="paperItem" data-operation="edit" aria-label="Edit {{name}}" title="Edit {{name}}"></button>
+                        <div class="paper-buttons">
+                            {{#if canEquip}}
+                                {{#if isEquipped}}
+                                    <button type="button" data-action="paperItem" data-operation="equip" data-equipped="false" aria-label="Unequip {{name}}">Unequip</button>
+                                {{else}}
+                                    <button type="button" data-action="paperItem" data-operation="equip" data-equipped="true" aria-label="Equip {{name}}">Equip</button>
+                                {{/if}}
+                            {{/if}}
+                            {{#if canUse}}<button type="button" data-action="paperItem" data-operation="use" aria-label="Use {{name}}">Use</button>{{/if}}
+                            <button type="button" data-action="paperItem" data-operation="chat" aria-label="Share {{name}} to chat">Chat</button>
+                        </div>
+                    {{/if}}
+                </li>
+            {{/each}}
+        </ul>
+    {{else}}
+        <p class="paper-empty">No entries.</p>
+    {{/if}}
+{{/inline}}
+{{#*inline "paperSearch"}}
+    <div class="paper-search"><input type="search" value="{{query}}" data-paper-search="{{key}}" aria-label="{{label}}" placeholder="{{label}}"></div>
+{{/inline}}
+<section class="paper-body" data-paper-view="{{view}}">
     {{#if canReadStats}}
         {{#if isCharacter}}
-            <details open class="paper-panel" data-section="abilities">
-                <summary>Ability scores</summary>
-                <ul class="paper-checks">
-                    {{#each abilities}}
-                        <li>
-                            <div class="paper-row-title"><strong>{{label}}</strong><span class="paper-value">{{score}}</span></div>
-                            <div class="paper-buttons">
-                                {{#if @root.canEdit}}
-                                    <button type="button" data-action="paperRoll" data-roll="check" data-key="{{key}}" aria-label="{{label}} check">Check {{check}}</button>
-                                    <button type="button" data-action="paperRoll" data-roll="save" data-key="{{key}}" aria-label="{{label}} saving throw">Save {{save}}</button>
-                                {{else}}
-                                    <span>Check {{check}}</span><span>Save {{save}}</span>
-                                {{/if}}
+            <div class="paper-character">
+                <section class="paper-column paper-abilities">
+                    <div class="paper-section-heading"><h2>Ability scores</h2><span>Proficiency {{#if isEditing}}<button type="button" data-action="paperStat" data-stat="proficiency" aria-label="Configure Proficiency">{{proficiency}}</button>{{else}}<strong>{{proficiency}}</strong>{{/if}}</span></div>
+                    <div class="paper-ability-grid">
+                        {{#each abilityColumns}}
+                            <div class="paper-column">
+                                {{#each this}}
+                                    <section class="paper-panel paper-ability">
+                                        <h3>{{label}}{{#if @root.isEditing}}
+                                            <input type="number" step="1" min="0" value="{{sourceScore}}" data-paper-ability="{{key}}" aria-label="{{label}} score" title="Effective score {{score}}">
+                                        {{else}}<span>{{score}}</span>{{/if}}</h3>
+                                        {{#if @root.canEdit}}
+                                            <button class="paper-modifier" type="button" data-action="paperRoll" data-roll="check" data-key="{{key}}" aria-label="{{label}} check"><strong>{{check}}</strong><span>Modifier</span></button>
+                                            <button class="paper-check" type="button" data-action="paperRoll" data-roll="save" data-key="{{key}}" aria-label="{{label}} saving throw">
+                                                <i class="{{#if isSaveProficient}}paper-proficient{{/if}}" aria-hidden="true"></i><span>Saving Throw</span><strong>{{save}}</strong>
+                                            </button>
+                                        {{else}}
+                                            <div class="paper-modifier"><strong>{{check}}</strong><span>Modifier</span></div>
+                                            <div class="paper-check"><i class="{{#if isSaveProficient}}paper-proficient{{/if}}" aria-hidden="true"></i><span>Saving Throw</span><strong>{{save}}</strong></div>
+                                        {{/if}}
+                                        {{#each skills}}
+                                            {{#if @root.canEdit}}
+                                                <button class="paper-check" type="button" data-action="paperRoll" data-roll="skill" data-key="{{key}}" aria-label="{{label}} check">
+                                                    <i class="{{#if isProficient}}paper-proficient{{/if}}" aria-hidden="true"></i><span>{{label}}</span><strong>{{modifier}}</strong>
+                                                </button>
+                                            {{else}}
+                                                <div class="paper-check"><i class="{{#if isProficient}}paper-proficient{{/if}}" aria-hidden="true"></i><span>{{label}}</span><strong>{{modifier}}</strong></div>
+                                            {{/if}}
+                                        {{/each}}
+                                    </section>
+                                {{/each}}
                             </div>
-                        </li>
-                    {{/each}}
-                </ul>
-            </details>
-            <details open class="paper-panel" data-section="skills">
-                <summary>Skills</summary>
-                <ul class="paper-checks paper-skills">
-                    {{#each skills}}
-                        <li>
-                            <span>{{label}}</span>
-                            {{#if @root.canEdit}}
-                                <button type="button" data-action="paperRoll" data-roll="skill" data-key="{{key}}" aria-label="{{label}} check">{{modifier}}</button>
-                            {{else}}
-                                <span>{{modifier}}</span>
-                            {{/if}}
-                        </li>
-                    {{/each}}
-                </ul>
-            </details>
-        {{/if}}
-        {{#if isSpells}}
-            {{#if slots}}
-                <details open class="paper-panel" data-section="slots">
-                    <summary>Spell slots</summary>
-                    <ul class="paper-slots">
-                        {{#each slots}}
-                            <li><span>{{#if isPact}}Pact {{/if}}Level {{level}}</span><strong>{{value}} / {{max}}</strong></li>
                         {{/each}}
-                    </ul>
-                </details>
-            {{/if}}
-        {{/if}}
-        <details open class="paper-panel" data-section="items">
-            <summary>{{title}}</summary>
-            {{#if rows}}
-                <ul class="paper-items">
-                    {{#each rows}}
-                        <li data-item-id="{{id}}">
-                            <img src="{{img}}" alt="" loading="lazy">
-                            <div class="paper-item-title">
-                                <strong>{{name}}</strong>
-                                <span class="paper-caption">
-                                    {{#if @root.isSpells}}{{#if level}}Level {{level}}{{else}}Cantrip{{/if}}
-                                    {{else}}{{type}}{{#if @root.isInventory}} {{#if quantity includeZero=true}}· ×{{quantity}}{{/if}}{{/if}}{{/if}}
-                                </span>
+                    </div>
+                </section>
+
+                <section class="paper-column paper-combat">
+                    <div class="paper-section-heading"><h2>Combat</h2></div>
+                    <dl class="paper-combat-stats">
+                        <div><dt>Initiative</dt><dd>{{#if isEditing}}<button type="button" data-action="paperStat" data-stat="initiative" aria-label="Configure Initiative">{{initiative}}</button>{{else if canEdit}}<button type="button" data-action="paperRoll" data-roll="initiative" aria-label="Roll initiative">{{initiative}}</button>{{else}}{{initiative}}{{/if}}</dd></div>
+                        <div><dt>Speed</dt><dd>{{#if isEditing}}<button type="button" data-action="paperStat" data-stat="speed" aria-label="Configure Walking Speed">{{speed}} <small>{{speedUnits}}</small></button>{{else}}{{speed}} <small>{{speedUnits}}</small>{{/if}}</dd></div>
+                        <div><dt>Passive Perception</dt><dd>{{#if isEditing}}<button type="button" data-action="paperStat" data-stat="perception" aria-label="Configure Passive Perception">{{passivePerception}}</button>{{else}}{{passivePerception}}{{/if}}</dd></div>
+                    </dl>
+                    <details open class="paper-panel" data-section="actions">
+                        <summary><span aria-hidden="true">✦</span> Weapons &amp; cantrips</summary>
+                        {{> paperSearch key="actions" query=search.actions label="Search weapons and cantrips"}}
+                        {{> paperRows rows=actions}}
+                        {{#if actions}}<p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>{{/if}}
+                    </details>
+                    <details open class="paper-panel" data-section="recovery">
+                        <summary>Recovery &amp; conditions</summary>
+                        <dl class="paper-facts">
+                            <div><dt>Hit Dice</dt><dd>{{hitDice.value}} / {{hitDice.max}}</dd></div>
+                            <div><dt>Death saves</dt><dd>{{death.success}} success · {{death.failure}} failure</dd></div>
+                            <div><dt>Effects</dt><dd>{{#each effects}}{{this}}{{#unless @last}}, {{/unless}}{{else}}None{{/each}}</dd></div>
+                        </dl>
+                        {{#if canEdit}}
+                            <div class="paper-buttons paper-rest">
+                                <button type="button" data-action="paperRecovery" data-operation="short">Short Rest</button>
+                                <button type="button" data-action="paperRecovery" data-operation="long">Long Rest</button>
+                                <button type="button" data-action="paperRoll" data-roll="death">Death Save</button>
                             </div>
-                            {{#if canEdit}}
-                                <div class="paper-buttons">
-                                    {{#if canUse}}<button type="button" data-action="paperItem" data-operation="use" aria-label="Use {{name}}">Use</button>{{/if}}
-                                    <button type="button" data-action="paperItem" data-operation="chat" aria-label="Share {{name}} to chat">Chat</button>
-                                    <button type="button" data-action="paperItem" data-operation="edit" aria-label="Edit {{name}}">Edit</button>
-                                </div>
-                            {{/if}}
-                        </li>
-                    {{/each}}
-                </ul>
-            {{else}}
-                <p class="paper-empty">No entries.</p>
-            {{/if}}
-        </details>
+                        {{/if}}
+                    </details>
+                </section>
+
+                <section class="paper-column paper-features">
+                    <div class="paper-section-heading"><h2>Features &amp; traits</h2></div>
+                    {{#if canEdit}}
+                        <button class="paper-inspiration" type="button" data-action="paperRecovery" data-operation="inspiration" aria-pressed="{{hasInspiration}}">
+                            <span aria-hidden="true">✦</span><span><strong>Heroic Inspiration</strong><small>{{#if hasInspiration}}Available{{else}}Unavailable{{/if}}</small></span>
+                        </button>
+                    {{else}}
+                        <div class="paper-inspiration"><span aria-hidden="true">✦</span><span><strong>Heroic Inspiration</strong><small>{{#if hasInspiration}}Available{{else}}Unavailable{{/if}}</small></span></div>
+                    {{/if}}
+                    <details open class="paper-panel" data-section="class-features">
+                        <summary>Class features</summary>
+                        {{> paperSearch key="class-features" query=search.class-features label="Search class features"}}
+                        {{> paperRows rows=classFeatures}}
+                        {{#if classFeatures}}<p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>{{/if}}
+                    </details>
+                    <details open class="paper-panel" data-section="species-traits"><summary>Species traits</summary>{{> paperRows rows=speciesTraits}}</details>
+                    <details open class="paper-panel" data-section="feats"><summary>Feats</summary>{{> paperRows rows=feats}}</details>
+                </section>
+            </div>
+        {{else}}
+            <div class="paper-secondary">
+                {{#if isSpells}}
+                    <div class="paper-column">
+                        <div class="paper-section-heading"><h2>Spellcasting</h2></div>
+                        <dl class="paper-combat-stats">
+                            <div><dt>Ability</dt><dd>{{#if spell.abilityLabel}}{{spell.abilityLabel}}{{else}}—{{/if}}</dd></div>
+                            <div><dt>Attack bonus</dt><dd>{{spell.attack}}</dd></div>
+                            <div><dt>Save DC</dt><dd>{{spell.dc}}</dd></div>
+                        </dl>
+                        <details open class="paper-panel" data-section="slots">
+                            <summary>Spell slots</summary>
+                            <dl class="paper-facts">
+                                {{#each slots}}<div><dt>{{#if isPact}}Pact {{/if}}Level {{level}}</dt><dd>{{value}} / {{max}}</dd></div>
+                                {{else}}<div><dd>No spell slots.</dd></div>{{/each}}
+                            </dl>
+                        </details>
+                    </div>
+                {{else if isInventory}}
+                    <div class="paper-column">
+                        <div class="paper-section-heading"><h2>Carried gear</h2></div>
+                        <section class="paper-panel"><h3>Encumbrance</h3><dl class="paper-facts">
+                            <div><dt>Carried</dt><dd>{{encumbrance.value}} / {{encumbrance.max}}</dd></div>
+                        </dl></section>
+                        <section class="paper-panel"><h3>Coins</h3><dl class="paper-coins">
+                            {{#each coins}}<div><dt>{{key}}</dt><dd>{{count}}</dd></div>{{/each}}
+                        </dl></section>
+                    </div>
+                {{else}}
+                    <div class="paper-column">
+                        <div class="paper-section-heading"><h2>Character record</h2></div>
+                        <section class="paper-panel"><h3>Appearance</h3><img class="paper-detail-portrait" src="{{img}}" alt="" loading="lazy">
+                            {{#if appearance}}<p class="paper-prose">{{appearance}}</p>{{/if}}
+                            {{#if alignment}}<dl class="paper-facts"><div><dt>Alignment</dt><dd>{{alignment}}</dd></div></dl>{{/if}}
+                        </section>
+                    </div>
+                {{/if}}
+
+                <section class="paper-column">
+                    {{#if isSpells}}
+                        <div class="paper-section-heading"><h2>Spell list</h2></div>
+                    {{else if isInventory}}
+                        <div class="paper-section-heading"><h2>Equipment</h2></div>
+                    {{else}}
+                        <div class="paper-section-heading"><h2>Backstory &amp; personality</h2></div>
+                        <section class="paper-panel"><h3>Biography</h3>
+                            {{#if biography}}<div class="paper-prose">{{{biography}}}</div>{{else}}<p class="paper-empty">No biography.</p>{{/if}}
+                        </section>
+                    {{/if}}
+                    <details open class="paper-panel" data-section="items">
+                        <summary>{{#if isSpells}}Spellbook{{else if isInventory}}Items{{else}}Class, species &amp; background{{/if}}</summary>
+                        {{#if isSpells}}
+                            {{#if rows}}{{> paperSearch key="spells" query=search.spells label="Search spells"}}{{/if}}
+                        {{else if isInventory}}
+                            {{#if rows}}{{> paperSearch key="inventory" query=search.inventory label="Search equipment"}}{{/if}}
+                        {{/if}}
+                        {{> paperRows}}
+                        <p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>
+                    </details>
+                </section>
+            </div>
+        {{/if}}
     {{/if}}
 </section>

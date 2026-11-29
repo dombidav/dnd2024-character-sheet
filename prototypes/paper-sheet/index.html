@@ -116,27 +116,35 @@
                                 >
                                     −
                                 </button>
-                                <label class="hp-value"
-                                    ><span class="sr-only"
-                                        >Current hit points</span
-                                    ><input
-                                        id="hp"
-                                        type="number"
-                                        min="0"
-                                        max="58"
-                                        value="49"
-                                        inputmode="numeric"
-                                /></label>
-                                <span class="hp-max">/ 58</span>
+                                <div class="hp-reading">
+                                    <label class="hp-value">
+                                        <span class="sr-only"
+                                            >Current hit points</span
+                                        >
+                                        <input
+                                            id="hp"
+                                            type="text"
+                                            value="49"
+                                            autocomplete="off"
+                                            spellcheck="false"
+                                            aria-describedby="hp-hint"
+                                        />
+                                    </label>
+                                    <span class="hp-max">/ 58</span>
+                                </div>
                                 <button
                                     class="compact"
                                     type="button"
-                                    data-hp-step="1"
+                                    data-hp-step="+1"
                                     aria-label="Increase hit points"
                                 >
                                     +
                                 </button>
                             </div>
+                            <p class="sr-only" id="hp-hint">
+                                Enter a number to set HP, use − for damage or +
+                                for healing, then leave the field to apply.
+                            </p>
                             <progress
                                 id="hp-meter"
                                 aria-label="Hit points remaining"
