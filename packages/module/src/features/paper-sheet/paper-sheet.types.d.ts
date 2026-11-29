@@ -28,6 +28,7 @@ export interface PaperStatChangeOptions {
 
 export interface PaperActor extends Dnd5eCharacter {
     readonly concentration?: { effects: ReadonlySet<unknown> };
+    readonly isPolymorphed?: boolean;
     readonly spellcastingClasses?: Record<string, PaperSpellcastingClass>;
     readonly itemTypes: Partial<
         Record<
@@ -36,6 +37,9 @@ export interface PaperActor extends Dnd5eCharacter {
         >
     >;
     system: Dnd5eCharacter['system'] & {
+        hasFavorite(id: string): boolean;
+        addFavorite(favorite: { id: string; type: 'item' }): Promise<unknown>;
+        removeFavorite(id: string): Promise<unknown>;
         skills: Record<
             SkillKey,
             Dnd5eCharacter['system']['skills'][SkillKey] & {
@@ -94,6 +98,7 @@ export interface PaperActor extends Dnd5eCharacter {
         dialog: PaperRollDialog,
     ): Promise<unknown>;
     endConcentration(): Promise<unknown>;
+    revertOriginalForm(): Promise<unknown>;
     shortRest(): Promise<unknown>;
     longRest(): Promise<unknown>;
 }
@@ -148,6 +153,7 @@ export interface PaperItemRow {
     canEquip?: boolean;
     isContainer?: boolean;
     canDrag?: boolean;
+    isFavorite?: boolean;
     preview?: string;
     activityLabels?: PaperActivityLabel[];
 }

@@ -116,14 +116,14 @@ Expected outcome: Settings persist on the correct actor or owning item. Prepared
 
 ### LIST-01 Favorites, filters and ordering
 
-1. Add two favorites, activate one, change their order and remove one. Check that the remaining entry still opens the appropriate item or check.
-2. Switch between available sort and group modes, then apply an equipment or preparation filter together with a text search. Clear the criteria.
+1. Use the star buttons on two item rows. Open **Character > Favorites**, activate one, change their order and remove one. Check that the remaining entry still opens the intended item and that the star state follows the list.
+2. Open **Manage inventory** or **Manage spellbook**. Switch between available sort and group modes, then apply an equipment or preparation filter together with a text search. Clear the criteria.
 
 Expected outcome: Favorite identity and order persist. Actions work on the intended entry. Filters combine correctly and clearing them restores the full list. Restore the initial favorites and view preferences.
 
 ### OPTION-01 Bastion and Renown
 
-1. Use a world and actor that qualify for Bastion. Inspect the facility list, open a facility and use a reversible facility action on a disposable fixture.
+1. Use a world and actor that qualify for Bastion. Open **Details > Bastion**, inspect the facility list, open a facility and use a reversible facility action on a disposable fixture.
 2. Use a fixture with the Renown feature enabled and a faction entry. Open that view and apply then restore a test renown change.
 3. Open a character where those features are unavailable.
 
@@ -131,7 +131,7 @@ Expected outcome: The native workflows are reachable from Paper for qualifying a
 
 ### OPTION-02 Return from a transformation
 
-1. Transform a disposable character using an available D&D transformation workflow. Invoke the return control from the transformed Paper sheet.
+1. Transform a disposable character using an available D&D transformation workflow. Choose **Restore original form** on the transformed Paper sheet's Character view.
 
 Expected outcome: Native D&D restores the original actor data and token linkage. Verify the original actor still uses Paper.
 

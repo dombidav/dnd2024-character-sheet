@@ -855,6 +855,11 @@
     overflow: auto;
 }
 
+.paper-workflow[data-paper-workflow]:not([data-paper-workflow='features'])
+    [data-tab='features'] {
+    display: none;
+}
+
 .paper-workflow:not(
         [data-paper-workflow='inventory'],
         [data-paper-workflow='spells'],

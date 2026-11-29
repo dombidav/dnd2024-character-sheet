@@ -12,6 +12,7 @@ import { settings } from '../../settings.ts';
 import { openStatEditor } from './paper-sheet-stats.ts';
 import {
     dropPaperItem,
+    getWorkflowAvailability,
     openActorConfig,
     openCurrencyManager,
     openItemAcquisition,
@@ -297,6 +298,12 @@ export function registerPaperSheet(): void {
                     isContainer:
                         view === 'inventory' && item.type === 'container',
                     canDrag: canEdit && item.isOwner,
+                    isFavorite:
+                        canEdit &&
+                        item.isOwner &&
+                        actor.system.hasFavorite(
+                            foundry.utils.buildRelativeUuid(item, actor),
+                        ),
                     isEquipped: canEquip && item.system.equipped === true,
                     preview: getItemPreview(item, isGM, this.#previews),
                     activityLabels:
@@ -340,6 +347,7 @@ export function registerPaperSheet(): void {
                     proficiency: signed(attributes.prof),
                     passivePerception: actor.system.skills.prc.passive,
                     hasInspiration: attributes.inspiration,
+                    isPolymorphed: actor.isPolymorphed,
                     hasConcentration:
                         (actor.concentration?.effects.size ?? 0) > 0,
                     hitDice: attributes.hd,
@@ -373,14 +381,19 @@ export function registerPaperSheet(): void {
                       },
                   )
                 : '';
+            const levelingMode: unknown = game.settings.get(
+                'dnd5e',
+                'levelingMode',
+            );
             return {
                 ...common,
+                ...(canEdit ? getWorkflowAvailability(actor) : {}),
                 img: actor.img,
                 appearance: details.appearance,
                 alignment: details.alignment,
                 biography,
                 hasExperience:
-                    game.settings.get('dnd5e', 'levelingMode') !== 'noxp',
+                    typeof levelingMode === 'string' && levelingMode !== 'noxp',
             };
         }
 
@@ -873,6 +886,10 @@ export function registerPaperSheet(): void {
                 case 'concentration':
                     await this.actor.endConcentration();
                     break;
+                case 'restoreForm':
+                    if (this.actor.isPolymorphed)
+                        await this.actor.revertOriginalForm();
+                    break;
             }
         }
 
@@ -951,6 +968,12 @@ export function registerPaperSheet(): void {
                 await this.#updateItemState(id, item, {
                     'system.equipped': shouldEquip,
                 });
+            } else if (target.dataset.operation === 'favorite') {
+                const actor = this.actor;
+                const uuid = foundry.utils.buildRelativeUuid(item, actor);
+                if (actor.system.hasFavorite(uuid))
+                    await actor.system.removeFavorite(uuid);
+                else await actor.system.addFavorite({ id: uuid, type: 'item' });
             } else if (target.dataset.operation === 'chat') {
                 await item.displayCard();
             } else if (

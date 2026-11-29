@@ -21,6 +21,8 @@ export interface PaperNativeSheet extends HandlebarsApplication {
     _onDrop(event: DragEvent): Promise<void>;
     _addDocument(event: PointerEvent, target: HTMLElement): unknown;
     _addDocumentItemTypes(tab: string): string[];
+    _renderAttunement(context: object, options: ApplicationRenderOptions): void;
+    _renderSpellbook(context: object, options: ApplicationRenderOptions): void;
     _onDropCreateItems(
         event: PointerEvent,
         items: object[],
@@ -45,7 +47,7 @@ export interface PaperNativeSheetClass {
         position?: { width: number; height: number };
     }): PaperNativeSheet;
     DEFAULT_OPTIONS: object;
-    MODES: { EDIT: number };
+    MODES: { EDIT: number; PLAY: number };
     hasBastion?(actor: PaperActor): boolean;
     hasRenown?(actor: PaperActor): boolean;
 }

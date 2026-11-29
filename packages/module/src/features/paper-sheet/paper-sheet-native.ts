@@ -119,6 +119,22 @@ function makeWorkflowClass(Base: PaperNativeSheetClass) {
             );
         }
 
+        override _renderAttunement(
+            context: object,
+            options: ApplicationRenderOptions,
+        ): void {
+            if (this.panel === 'inventory')
+                super._renderAttunement(context, options);
+        }
+
+        override _renderSpellbook(
+            context: object,
+            options: ApplicationRenderOptions,
+        ): void {
+            if (this.panel === 'spells')
+                super._renderSpellbook(context, options);
+        }
+
         protected override async _onRender(
             context: object,
             options: ApplicationRenderOptions,
@@ -164,8 +180,7 @@ export async function openItemAcquisition(
                 action: 'browse',
                 label: 'Browse compendium',
                 default: true,
-                callback: () =>
-                    browseForItem(sheet, actor, panel, event, target),
+                callback: () => browseForItem(host, sheet, actor, panel, event),
             },
             {
                 action: 'create',
@@ -187,11 +202,11 @@ export async function openItemAcquisition(
 }
 
 async function browseForItem(
+    host: PaperDialogHost,
     sheet: PaperNativeSheet,
     actor: PaperActor,
     panel: string,
     event: PointerEvent,
-    target: HTMLElement,
 ): Promise<void> {
     const apps = getApplications();
     const Browser: unknown = apps && Reflect.get(apps, 'CompendiumBrowser');
@@ -202,9 +217,14 @@ async function browseForItem(
     )
         return;
     const types = new Set(sheet._addDocumentItemTypes(panel));
-    const windowId = target
-        .closest('.application')
-        ?.getAttribute('data-window-id');
+    const window =
+        host instanceof foundry.applications.api.ApplicationV2
+            ? host.window
+            : undefined;
+    const windowId =
+        window && 'windowId' in window && typeof window.windowId === 'string'
+            ? window.windowId
+            : undefined;
     const uuid = await (Browser as unknown as PaperCompendiumBrowser).selectOne(
         { filters: { locked: { types } } },
         windowId ? { window: { detached: true, windowId } } : {},
@@ -252,6 +272,8 @@ export async function openPaperWorkflow(
     if (!hasKey(labels, panel) || !actor.isOwner || opening.has(host)) return;
     const Base = getCharacterSheet();
     if (!Base) return;
+    if (panel === 'bastion' && !Base.hasBastion?.(actor)) return;
+    if (panel === 'renown' && !Base.hasRenown?.(actor)) return;
     const prior = windows.get(host);
     if (prior?.panel === panel && prior.rendered) {
         prior.bringToFront();
@@ -270,7 +292,11 @@ export async function openPaperWorkflow(
             },
             { once: true },
         );
-        const renderOptions = { force: true, mode: Base.MODES.EDIT };
+        const startsInPlay = panel === 'spells' || panel === 'sidebar';
+        const renderOptions = {
+            force: true,
+            mode: startsInPlay ? Base.MODES.PLAY : Base.MODES.EDIT,
+        };
         await host._renderChild(window, renderOptions);
     } finally {
         opening.delete(host);

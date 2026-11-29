@@ -34,6 +34,7 @@
                                 {{/if}}
                             {{/if}}
                             {{#if canUse}}<button type="button" data-action="paperItem" data-operation="use" aria-label="Use {{name}}">Use</button>{{/if}}
+                            <button type="button" data-action="paperItem" data-operation="favorite" aria-pressed="{{isFavorite}}" aria-label="Favorite {{name}}">{{#if isFavorite}}<i class="fa-solid fa-star" aria-hidden="true"></i>{{else}}<i class="fa-regular fa-star" aria-hidden="true"></i>{{/if}}</button>
                             <button type="button" data-action="paperItem" data-operation="chat" aria-label="Share {{name}} to chat">Chat</button>
                         </div>
                     {{/if}}
@@ -128,7 +129,11 @@
 
                 <section class="paper-column paper-features">
                     <div class="paper-section-heading"><h2>Features &amp; traits</h2></div>
-                    {{#if canEdit}}<div class="paper-buttons"><button type="button" data-action="paperWorkflow" data-workflow="features">Manage advancement</button></div>{{/if}}
+                    {{#if canEdit}}<div class="paper-buttons">
+                        <button type="button" data-action="paperWorkflow" data-workflow="features">Manage advancement</button>
+                        <button type="button" data-action="paperWorkflow" data-workflow="sidebar">Favorites</button>
+                        {{#if isPolymorphed}}<button type="button" data-action="paperRecovery" data-operation="restoreForm">Restore original form</button>{{/if}}
+                    </div>{{/if}}
                     {{#if canEdit}}
                         <button class="paper-inspiration" type="button" data-action="paperRecovery" data-operation="inspiration" aria-pressed="{{hasInspiration}}">
                             <span aria-hidden="true">✦</span><span><strong>Heroic Inspiration</strong><small>{{#if hasInspiration}}Available{{else}}Unavailable{{/if}}</small></span>
@@ -187,6 +192,8 @@
                             <button type="button" data-action="paperAddItem" data-workflow="features">Add class, species, background or feat</button>
                             <button type="button" data-action="paperWorkflow" data-workflow="features">Manage advancement</button>
                             {{#if hasExperience}}<button type="button" data-action="paperWorkflow" data-workflow="header">Edit experience</button>{{/if}}
+                            {{#if hasBastion}}<button type="button" data-action="paperWorkflow" data-workflow="bastion">Bastion</button>{{/if}}
+                            {{#if hasRenown}}<button type="button" data-action="paperWorkflow" data-workflow="renown">Renown</button>{{/if}}
                         </div>{{/if}}
                         {{#if canEdit}}<section class="paper-panel">
                             <h3>Traits and proficiencies</h3>
