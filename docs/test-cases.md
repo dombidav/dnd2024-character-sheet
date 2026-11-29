@@ -1,0 +1,145 @@
+# Paper Character Sheet manual test cases
+
+These cases cover the workflows added after PoC 1.0.5. Run each case on the Paper Character Sheet. Native item, effect, and configuration dialogs may open from it. The selected character sheet stays Paper throughout.
+
+## Test setup
+
+1. Record the build version or commit, Foundry version, D&D version, browser, tester role and test world. Use Foundry 14.370 and D&D 5e 6.1.1 for the first run.
+2. Work in a test world or with disposable actors and tokens. Prepare an owner, an observer and a GM. Use a second owned actor for transfers and a linked token for checking state on the canvas.
+3. Set up a level 3 prepared caster with a class and subclass, species and background, one prepared spell, one unprepared spell, one always-prepared spell, one cantrip and both ordinary and Pact slots. Include a granted spell if available. Make a copy before testing advancement.
+4. Give the caster a shield, two stackable consumables, an item with limited uses, an attunable unidentified magic item, two containers (one nested), and several coins. Record item identities and quantities, charges, coins, HP, Hit Dice, spell slots and active effects. Keep a second actor available as a transfer destination.
+5. For every destructive case, use an item or effect created for that case. Cancel the first confirmation where specified. Restore the recorded values or reset the disposable fixture at the end of the group. Reopen the Paper sheet to check persistence. Record each case as Pass, Fail or Blocked with observed values or the exact blocker.
+
+## Spellbook
+
+### SPELL-01 Prepare and unprepare
+
+1. Open Spells and record the preparation count and limit for the prepared caster.
+2. Prepare the unprepared spell from its list row. Unprepare the previously prepared spell. Reload the sheet.
+3. Inspect the cantrip, the always-prepared spell, and a spell granted by a linked activity. Try the same flow as Observer.
+
+Expected outcome: Both changes persist and affect the appropriate preparation count. The other casting source's count is unchanged. Always-prepared, cantrip and granted entries follow the D&D rules for their casting source. Observer can read the statuses. Restore the original preparations as Owner.
+
+### SPELL-02 Configure slots and casting
+
+1. Open the spell slot configuration. Change the current and maximum of a slot pool, then configure a Pact pool separately.
+2. Open the casting ability control on an actor that permits an override. Select a different ability and record the new attack modifier and save DC. Inspect a class-managed caster as well.
+
+Expected outcome: Each pool displays the stored counts. Attack and save DC come from the D&D system after the ability change. The class-managed caster follows the restrictions of the native editor. Restore the original pools and ability.
+
+## Inventory and owned documents
+
+### ITEM-01 Add from the browser and create
+
+1. Use the Add controls from Inventory and Spells to open the compendium browser. Add one ordinary item and one leveled spell to the test actor.
+2. Create an original test item and a test spell from their respective views. Open each native item sheet and confirm the owner and type.
+
+Expected outcome: The actor receives one embedded document per addition and each appears in the relevant view. The just-created documents can be updated from the Paper Sheet. A cancelled creation adds nothing. Remove the four test entries during fixture reset.
+
+### ITEM-02 Drag, move and transfer items
+
+1. Drag a compendium item to Inventory and a compendium spell to Spells. Drag a spell onto Inventory and inspect the result.
+2. Move an owned test item into a bag, move it to a nested bag, then move it back out. Attempt to move the outer bag inside its descendant.
+3. Copy a test item to the second actor. Then transfer a separate test item using the D&D move behavior. Check both inventories.
+
+Expected outcome: Valid drops use normal D&D import, scroll, and container behavior. The nested cycle is rejected. A copy preserves the original and a move leaves one copy total. Both actors show coherent quantities and capacity. Restore the disposable inventories.
+
+### ITEM-03 Edit counts, split, duplicate and delete
+
+1. Set a stack to four and split off one item. Manually change a limited-use item's remaining charges and reopen the sheet.
+2. Duplicate a test item. Start deletion and cancel. Start deletion again and confirm.
+
+Expected outcome: The split results are three and one. Remaining charges persist. Duplicate creates a distinct embedded item. The cancelled deletion preserves the copy and confirmed deletion removes it. Restore the original stack and charges.
+
+### ITEM-04 Attunement, identification and money
+
+1. Identify a test magic item with the GM. Attune and unattune it as Owner, recording the actor's attunement total and any item-granted effect.
+2. Open the coin manager. Edit a denomination and exercise the conversion controls offered by the native dialog. Reopen Inventory.
+
+Expected outcome: The item follows the native permissions, attunement limit and effect behavior. The stored denominations match the currency dialog. Restore item flags and coins.
+
+## Character advancement and identity
+
+### LEVEL-01 Apply starting packages
+
+1. Use a fresh actor to add a class, species and background. Choose the offered skills, starting features, and ability increases. Cancel a separate add before committing it.
+2. Add a subclass and an independent feat. Inspect the header, Features, Spells and skill results.
+
+Expected outcome: The native Advancement prompts run and grant each requested entry once. Derived data reflects the selected packages. Cancel leaves the actor in its previous state. Reset the fresh fixture.
+
+### LEVEL-02 Level up, change a choice and level down
+
+1. Record the class level, total level, maximum HP and granted items. Enter the next level and make the offered choices. Edit one prior choice when the class provides an editable advancement.
+2. Level down on a copy. First cancel, then confirm removal of granted choices on the copy. On another copy exercise the option to preserve grants when offered.
+3. In a world with XP progression, update the XP value and reopen the sheet.
+
+Expected outcome: The native wizard updates the class level and applies choices on completion. Cancel preserves the starting values. The level-down outcome matches the removal option. XP persists in XP-enabled worlds. Reset the copies.
+
+## Effects and combat configuration
+
+### EFFECT-01 Manage active effects and conditions
+
+1. Add a named test effect with a harmless reversible bonus. Edit it, disable it, enable it, then cancel a deletion followed by a confirmed deletion.
+2. Apply and remove a native condition. Change exhaustion by one step and reset it. Check the linked token and actor after each change.
+
+Expected outcome: The effect list shows active and disabled entries. Prepared actor values reflect changes once. Condition and exhaustion indicators agree with the token. Cancellation preserves the effect and confirmation removes it. Restore original conditions and exhaustion.
+
+### EFFECT-02 Concentration
+
+1. Start a concentration spell on the test caster. Open a concentration saving throw from the Paper sheet and resolve it privately. Use the sheet control to end concentration.
+
+Expected outcome: The prompt uses the native concentration modifier and rules. Ending concentration clears the associated state and its reminder from the sheet and token. Restore the original spell slot if consumed.
+
+### COMBAT-01 HP, Hit Dice and death-save configuration
+
+1. Open the native HP configuration. Temporarily change maximum HP, then view the effective maximum in the sheet header.
+2. Open the Hit Dice configuration and adjust a spent die. Open the death saves configuration and set a success and failure.
+
+Expected outcome: The Paper sheet refreshes the effective maximum, dice counts and death-save counters from native data. Restore all original values and verify from the reopened sheet.
+
+## Character record and proficiencies
+
+### RECORD-01 Details and biography
+
+1. Set a distinctive biography paragraph, appearance, ideal, bond, flaw and personality trait. Save, reopen and inspect as the Owner and Observer.
+
+Expected outcome: The fields persist and enriched biography content follows native permissions. Reset all edited fields.
+
+### RECORD-02 Traits, movement and skill checks
+
+1. Adjust size, a movement mode other than walking, a sense, language, an armor or weapon proficiency, and one resistance or immunity via the Paper sheet.
+2. Modify a skill's proficiency or ability and a save proficiency. Add a tool proficiency and use its native check dialog. Inspect the displayed data after closing the editors.
+
+Expected outcome: Settings persist on the correct actor or owning item. Prepared values update and the tool roll uses the selected proficiency. Restore each changed field.
+
+## Lists and optional workflows
+
+### LIST-01 Favorites, filters and ordering
+
+1. Add two favorites, activate one, change their order and remove one. Check that the remaining entry still opens the appropriate item or check.
+2. Switch between available sort and group modes, then apply an equipment or preparation filter together with a text search. Clear the criteria.
+
+Expected outcome: Favorite identity and order persist. Actions work on the intended entry. Filters combine correctly and clearing them restores the full list. Restore the initial favorites and view preferences.
+
+### OPTION-01 Bastion and Renown
+
+1. Use a world and actor that qualify for Bastion. Inspect the facility list, open a facility and use a reversible facility action on a disposable fixture.
+2. Use a fixture with the Renown feature enabled and a faction entry. Open that view and apply then restore a test renown change.
+3. Open a character where those features are unavailable.
+
+Expected outcome: The native workflows are reachable from Paper for qualifying actors and inactive features stay out of the way. Restore the optional features' starting data.
+
+### OPTION-02 Return from a transformation
+
+1. Transform a disposable character using an available D&D transformation workflow. Invoke the return control from the transformed Paper sheet.
+
+Expected outcome: Native D&D restores the original actor data and token linkage. Verify the original actor still uses Paper.
+
+## Permission and window checks for new routes
+
+### ACCESS-01 Owner, Observer and detached window
+
+1. Reopen each new mutation entry point as Observer, then as a user with limited access. Check that no mutation is offered and only permitted information is visible.
+2. Detach the Owner's Paper sheet. Open one of the new native configuration dialogs and add a test item via the compendium. Close or cancel it, then reattach and confirm the sheet updates in place.
+
+Expected outcome: Native permissions apply in both windows. Child dialogs open with the sheet and document updates reach the detached and attached views. Remove the disposable item during fixture reset.
