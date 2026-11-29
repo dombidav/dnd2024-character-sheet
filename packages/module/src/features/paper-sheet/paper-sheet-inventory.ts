@@ -1,6 +1,7 @@
 import { type Actor } from '@client/documents/_module.mjs';
 import { type BaseItem } from '@common/documents/_module.mjs';
 import { MODULE_ID } from '../../module-id.ts';
+import { getInventoryChest } from './paper-sheet-chest.ts';
 import { isPaperItem } from './paper-sheet-data.ts';
 import {
     type PaperInventoryItem,
@@ -22,6 +23,11 @@ export const carriedGear: PaperStorageLocation = {
 export const unpackedGear: PaperStorageLocation = {
     id: 'unpacked',
     name: 'Unpacked gear',
+};
+export const chestStorage: PaperStorageLocation = {
+    id: 'chest',
+    name: 'Chest',
+    capacity: 'Off-character',
 };
 
 const inventoryTypes = new Set([
@@ -78,22 +84,38 @@ export function getOriginalContainerName(item: PaperInventoryItem) {
         : undefined;
 }
 
+export function getStorageLocationId(
+    item: PaperInventoryItem,
+    actor: Actor,
+    isStored: boolean,
+) {
+    const id = getInventoryLocation(item, actor);
+    if (!isStored) return id;
+    return id === carriedGear.id || id === unpackedGear.id
+        ? chestStorage.id
+        : `chest:${id}`;
+}
+
 export async function getStorageLocations(
     actor: Actor,
+    chest?: Actor,
 ): Promise<PaperStorageLocation[]> {
     const containers = [];
-    for (const item of actor.items) {
-        if (item.type !== 'container' || !isInventoryItem(item)) continue;
-        containers.push(item);
+    for (const source of chest ? [actor, chest] : [actor]) {
+        for (const item of source.items) {
+            if (item.type !== 'container' || !isInventoryItem(item)) continue;
+            containers.push({ item, isStored: source === chest });
+        }
     }
     return [
         carriedGear,
         unpackedGear,
+        ...(chest ? [chestStorage] : []),
         ...(await Promise.all(
-            containers.map(async (item) => {
+            containers.map(async ({ item, isStored }) => {
                 const capacity = await item.system.computeCapacity?.();
                 return {
-                    id: item.id,
+                    id: isStored ? `chest:${item.id}` : item.id,
                     name: item.name ?? 'Container',
                     originalName: getOriginalContainerName(item),
                     capacity:
@@ -268,16 +290,30 @@ export async function moveInventoryItem(
     id: string,
     destination: string,
     amount?: number,
+    source = actor,
 ) {
     if (!actor.isOwner || pendingMoves.has(actor)) return;
-    const item = getInventoryItem(actor, id);
-    if (!item?.isOwner || getInventoryLocation(item, actor) === destination)
+    const chest = getInventoryChest(actor);
+    if (source !== actor && source !== chest) return;
+    const isGoingToChest =
+        destination === chestStorage.id || destination.startsWith('chest:');
+    if (isGoingToChest && !chest) return;
+    const receivingActor = isGoingToChest && chest ? chest : actor;
+    const item = getInventoryItem(source, id);
+    if (
+        !item?.isOwner ||
+        getStorageLocationId(item, source, source !== actor) === destination
+    )
         return;
-    const container = getInventoryItem(actor, destination);
+    const targetId = destination.startsWith('chest:')
+        ? destination.slice(6)
+        : destination;
+    const container = getInventoryItem(receivingActor, targetId);
     if (
         container?.type !== 'container' &&
         destination !== carriedGear.id &&
-        destination !== unpackedGear.id
+        destination !== unpackedGear.id &&
+        destination !== chestStorage.id
     )
         return;
     const total = item.system.quantity ?? 1;
@@ -289,11 +325,19 @@ export async function moveInventoryItem(
     pendingMoves.add(actor);
     try {
         const issue =
-            checkCharacterLoadout(actor, item, destination, quantity, tree) ??
+            (isGoingToChest
+                ? undefined
+                : checkCharacterLoadout(
+                      actor,
+                      item,
+                      targetId,
+                      quantity,
+                      tree,
+                  )) ??
             (await checkContainerMove(
                 item,
-                actor,
-                destination,
+                receivingActor,
+                targetId,
                 quantity,
                 tree,
             ));
@@ -306,7 +350,64 @@ export async function moveInventoryItem(
             container?.id ?? null,
             shouldEquip,
         );
-        if (quantity < total) {
+        if (source !== receivingActor) {
+            const ids = new Map<string, string>();
+            for (const { item: entry } of tree) {
+                ids.set(
+                    entry.id,
+                    quantity < total || receivingActor.items.has(entry.id)
+                        ? foundry.utils.randomID()
+                        : entry.id,
+                );
+            }
+            const data = tree.map(({ item: entry, depth }) => {
+                const update =
+                    depth === 0
+                        ? {
+                              ...placement,
+                              ...(quantity < total
+                                  ? { 'system.quantity': quantity }
+                                  : {}),
+                          }
+                        : getPlacementUpdate(
+                              entry,
+                              ids.get(entry.system.container ?? '') ?? null,
+                              false,
+                          );
+                if ('attuned' in entry.system)
+                    Object.assign(update, { 'system.attuned': false });
+                return foundry.utils.mergeObject(entry.toObject(), {
+                    ...update,
+                    _id: ids.get(entry.id),
+                });
+            });
+            const remove =
+                quantity < total
+                    ? {
+                          action: 'update' as const,
+                          documentName: 'Item',
+                          parent: source,
+                          updates: [
+                              { _id: id, 'system.quantity': total - quantity },
+                          ],
+                      }
+                    : {
+                          action: 'delete' as const,
+                          documentName: 'Item',
+                          parent: source,
+                          ids: tree.map((node) => node.item.id).reverse(),
+                      };
+            await foundry.documents.modifyBatch([
+                {
+                    action: 'create',
+                    documentName: 'Item',
+                    parent: receivingActor,
+                    data,
+                    keepId: true,
+                },
+                remove,
+            ]);
+        } else if (quantity < total) {
             const data = foundry.utils.mergeObject(item.toObject(), {
                 ...placement,
                 'system.quantity': quantity,
@@ -315,13 +416,13 @@ export async function moveInventoryItem(
                 {
                     action: 'update',
                     documentName: 'Item',
-                    parent: actor,
+                    parent: source,
                     updates: [{ _id: id, 'system.quantity': total - quantity }],
                 },
                 {
                     action: 'create',
                     documentName: 'Item',
-                    parent: actor,
+                    parent: source,
                     data: [data],
                 },
             ]);
@@ -338,7 +439,7 @@ export async function moveInventoryItem(
                     ),
                 });
             }
-            await actor.updateEmbeddedDocuments('Item', updates);
+            await source.updateEmbeddedDocuments('Item', updates);
         }
     } catch (error) {
         ui.notifications.error(
@@ -354,10 +455,14 @@ export async function openMoveDialog(
     actor: Actor,
     item: PaperInventoryItem,
 ) {
-    const current = getInventoryLocation(item, actor);
+    const source = item.actor ?? actor;
+    const itemStorageId = source === actor ? item.id : `chest:${item.id}`;
+    const current = getStorageLocationId(item, source, source !== actor);
     const { escapeHTML } = foundry.utils;
-    const choices = (await getStorageLocations(actor)).filter(
-        (location) => location.id !== current && location.id !== item.id,
+    const choices = (
+        await getStorageLocations(actor, getInventoryChest(actor))
+    ).filter(
+        (location) => location.id !== current && location.id !== itemStorageId,
     );
     const total = item.system.quantity ?? 1;
     await host._renderChild(
@@ -383,6 +488,7 @@ export async function openMoveDialog(
                                 item.id,
                                 destination,
                                 amount === null ? total : Number(amount),
+                                source,
                             );
                     },
                 },

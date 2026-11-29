@@ -2,7 +2,7 @@
     {{#if rows}}
         <ul class="paper-items">
             {{#each rows}}
-                <li data-item-id="{{id}}" data-paper-item="{{name}}" class="{{#if canEdit}}paper-item-editable{{/if}}{{#if canDrag}} draggable{{/if}}{{#if isContainer}} container{{/if}}"{{#if canDrag}} draggable="true"{{/if}}>
+                <li data-item-id="{{id}}" data-paper-item="{{name}}"{{#if isStored}} data-paper-stored="true"{{/if}} class="{{#if canEdit}}paper-item-editable{{/if}}{{#if canDrag}} draggable{{/if}}{{#if isContainer}} container{{/if}}"{{#if canDrag}} draggable="true"{{/if}}>
                     {{#if img}}<img src="{{img}}" alt="" loading="lazy">{{/if}}
                     <div class="paper-item-title">
                         <div class="paper-item-heading">
@@ -36,7 +36,7 @@
                             {{/if}}
                             {{#if canUse}}<button type="button" data-action="paperItem" data-operation="use" aria-label="Use {{name}}">Use</button>{{/if}}
                             {{#if canMove}}<button type="button" data-action="paperItem" data-operation="move" aria-label="Move {{name}} to another location">Move to</button>{{/if}}
-                            <button type="button" data-action="paperItem" data-operation="favorite" aria-pressed="{{isFavorite}}" aria-label="Favorite {{name}}">{{#if isFavorite}}<i class="fa-solid fa-star" aria-hidden="true"></i>{{else}}<i class="fa-regular fa-star" aria-hidden="true"></i>{{/if}}</button>
+                            {{#unless isStored}}<button type="button" data-action="paperItem" data-operation="favorite" aria-pressed="{{isFavorite}}" aria-label="Favorite {{name}}">{{#if isFavorite}}<i class="fa-solid fa-star" aria-hidden="true"></i>{{else}}<i class="fa-regular fa-star" aria-hidden="true"></i>{{/if}}</button>{{/unless}}
                             <button type="button" data-action="paperItem" data-operation="chat" aria-label="Share {{name}} to chat">Chat</button>
                         </div>
                     {{/if}}

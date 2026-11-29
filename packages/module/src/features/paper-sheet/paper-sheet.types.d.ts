@@ -156,6 +156,7 @@ export interface PaperItemRow {
     canDrag?: boolean;
     isFavorite?: boolean;
     canMove?: boolean;
+    isStored?: boolean;
     locationId?: string;
     locationName?: string;
     originalName?: string;

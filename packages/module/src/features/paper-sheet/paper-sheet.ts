@@ -10,13 +10,16 @@ import { type FilePickerConfiguration } from '@client/applications/apps/file-pic
 import { MODULE_ID } from '../../module-id.ts';
 import { settings } from '../../settings.ts';
 import { openStatEditor } from './paper-sheet-stats.ts';
+import { getInventoryChest, subscribeToChest } from './paper-sheet-chest.ts';
 import {
     addInventoryContainer,
     carriedGear,
+    chestStorage,
     getInventoryItem,
     getInventoryLocation,
     getOriginalContainerName,
     getStorageLocations,
+    getStorageLocationId,
     isInventoryItem,
     isReadied,
     moveInventoryItem,
@@ -145,6 +148,7 @@ export function registerPaperSheet(): void {
         #isEditing = false;
         #showContainers = false;
         #storageId = carriedGear.id;
+        #unsubscribeChest?: () => void;
         #scroll = new Map<PaperView, number>();
         #sections = new Map<string, boolean>();
         #pendingFields = new Set<PaperField>();
@@ -248,8 +252,12 @@ export function registerPaperSheet(): void {
             const speciesTraits: PaperItemRow[] = [];
             const feats: PaperItemRow[] = [];
             const isGM = game.user.isGM;
+            const chest =
+                view === 'inventory' ? getInventoryChest(actor) : undefined;
             const locations =
-                view === 'inventory' ? await getStorageLocations(actor) : [];
+                view === 'inventory'
+                    ? await getStorageLocations(actor, chest)
+                    : [];
             const locationById = new Map(
                 locations.map((location) => [location.id, location]),
             );
@@ -337,6 +345,33 @@ export function registerPaperSheet(): void {
                 else if (subtype === 'class') classFeatures.push(row);
                 else if (subtype === 'race') speciesTraits.push(row);
                 else feats.push(row);
+            }
+            if (chest) {
+                for (const item of chest.items) {
+                    if (!isInventoryItem(item)) continue;
+                    const id = getStorageLocationId(item, chest, true);
+                    const location = locationById.get(id);
+                    const canManage = canEdit && item.isOwner;
+                    rows.push({
+                        id: item.id,
+                        name: item.name,
+                        img: item.img,
+                        subtitle: `${item.type} · ×${item.system.quantity ?? 1}`,
+                        canEdit: canManage,
+                        canDrag: canManage,
+                        canMove: canManage,
+                        canUse: false,
+                        isStored: true,
+                        isContainer: item.type === 'container',
+                        originalName: getOriginalContainerName(item),
+                        locationId: id,
+                        locationName:
+                            id === chestStorage.id
+                                ? 'Chest'
+                                : `${location?.name ?? 'Container'} · Chest`,
+                        preview: getItemPreview(item, isGM, this.#previews),
+                    });
+                }
             }
             if (view === 'spells')
                 rows.sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
@@ -450,6 +485,17 @@ export function registerPaperSheet(): void {
         ): Promise<void> {
             await super._onRender(context, options);
             this.element.dataset.paperTheme = this.#theme;
+            if (this.#view === 'inventory' && this.isEditable) {
+                this.#unsubscribeChest ??= subscribeToChest(this.actor, () => {
+                    const parts: Partial<HandlebarsRenderOptions> = {
+                        parts: ['body'],
+                    };
+                    void this.render(parts);
+                });
+            } else {
+                this.#unsubscribeChest?.();
+                this.#unsubscribeChest = undefined;
+            }
         }
 
         protected override async _onDrop(event: DragEvent): Promise<void> {
@@ -468,19 +514,33 @@ export function registerPaperSheet(): void {
                             event,
                         );
                     const uuid = data.uuid;
-                    if (
-                        data.type === 'Item' &&
-                        typeof uuid === 'string' &&
-                        uuid.startsWith(`${this.actor.uuid}.Item.`)
-                    ) {
-                        const id = uuid.slice(this.actor.uuid.length + 6);
-                        await moveInventoryItem(
-                            this.actor,
-                            id,
-                            target.dataset.paperDestination,
-                        );
-                        return;
+                    const destination = target.dataset.paperDestination;
+                    if (data.type === 'Item' && typeof uuid === 'string') {
+                        const chest = getInventoryChest(this.actor);
+                        const source = uuid.startsWith(
+                            `${this.actor.uuid}.Item.`,
+                        )
+                            ? this.actor
+                            : chest && uuid.startsWith(`${chest.uuid}.Item.`)
+                              ? chest
+                              : undefined;
+                        if (source) {
+                            const id = uuid.slice(source.uuid.length + 6);
+                            await moveInventoryItem(
+                                this.actor,
+                                id,
+                                destination,
+                                undefined,
+                                source,
+                            );
+                            return;
+                        }
                     }
+                    if (
+                        destination === chestStorage.id ||
+                        destination.startsWith('chest:')
+                    )
+                        return;
                 }
             }
             const panel =
@@ -500,7 +560,12 @@ export function registerPaperSheet(): void {
                 const row = (event.target as Element).closest<HTMLElement>(
                     '[data-item-id]',
                 );
-                const item = getInventoryItem(this.actor, row?.dataset.itemId);
+                const source =
+                    row?.dataset.paperStored === 'true'
+                        ? getInventoryChest(this.actor)
+                        : this.actor;
+                const item =
+                    source && getInventoryItem(source, row?.dataset.itemId);
                 if (item?.isOwner && event.dataTransfer) {
                     event.dataTransfer.setData(
                         'text/plain',
@@ -698,6 +763,8 @@ export function registerPaperSheet(): void {
         ): Promise<void> {
             const body = this.parts.body;
             if (body) this.#rememberBody(body);
+            this.#unsubscribeChest?.();
+            this.#unsubscribeChest = undefined;
             await super._preClose(options);
         }
 
@@ -1030,9 +1097,25 @@ export function registerPaperSheet(): void {
             target: HTMLElement,
         ): Promise<void> {
             if (!this.isEditable) return;
-            const id =
-                target.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
+            const row = target.closest<HTMLElement>('[data-item-id]');
+            const id = row?.dataset.itemId;
             if (!id) return;
+            const operation = target.dataset.operation;
+            if (row?.dataset.paperStored === 'true') {
+                const chest = getInventoryChest(this.actor);
+                const stored = chest && getInventoryItem(chest, id);
+                if (!stored?.isOwner || this.#view !== 'inventory') return;
+                if (operation === 'move')
+                    await openMoveDialog(this, this.actor, stored);
+                else if (operation === 'chat') await stored.displayCard();
+                else if (operation === 'edit') {
+                    const sheet = stored.sheet;
+                    if (sheet instanceof ApplicationV2)
+                        await this._renderChild(sheet);
+                    else sheet?.render(true);
+                }
+                return;
+            }
             const item = this.actor.items.get(id);
             if (!item?.isOwner || !isPaperItem(item)) return;
             if (target.dataset.operation === 'prepare') {
@@ -1131,7 +1214,15 @@ export function registerPaperSheet(): void {
             if (operation === 'add')
                 await addInventoryContainer(this, this.actor);
             else {
-                const item = getInventoryItem(this.actor, storage);
+                const source = storage?.startsWith('chest:')
+                    ? getInventoryChest(this.actor)
+                    : this.actor;
+                const item =
+                    source &&
+                    getInventoryItem(
+                        source,
+                        source === this.actor ? storage : storage?.slice(6),
+                    );
                 if (!item) return;
                 if (operation === 'rename')
                     await renameInventoryContainer(this, item);
@@ -1142,7 +1233,10 @@ export function registerPaperSheet(): void {
 
         async #updateItemState(
             id: string,
-            item: NonNullable<ReturnType<PaperActor['items']['get']>>,
+            item: Pick<
+                NonNullable<ReturnType<PaperActor['items']['get']>>,
+                'update'
+            >,
             patch: Record<string, unknown>,
         ): Promise<void> {
             if (this.#pendingItemUpdates.has(id)) return;

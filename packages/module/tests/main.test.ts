@@ -12,11 +12,12 @@ it('wires each lifecycle handler once without initializing Foundry on import', a
 
     await import('../src/main.ts');
     await import('../src/main.ts');
-    const { onInit, onSetup } = await import('../src/lifecycle.ts');
+    const { onInit, onReady, onSetup } = await import('../src/lifecycle.ts');
 
     expect(once.mock.calls).toEqual([
         ['init', onInit],
         ['setup', onSetup],
+        ['ready', onReady],
     ]);
     expect(on).not.toHaveBeenCalled();
 });
