@@ -26,6 +26,7 @@ export interface PaperStatChangeOptions {
 }
 
 export interface PaperActor extends Dnd5eCharacter {
+    readonly spellcastingClasses?: Record<string, PaperSpellcastingClass>;
     readonly itemTypes: Partial<
         Record<
             'class' | 'subclass' | 'race' | 'background',
@@ -90,6 +91,16 @@ export interface PaperActor extends Dnd5eCharacter {
     longRest(): Promise<unknown>;
 }
 
+export interface PaperSpellcastingClass {
+    name: string | null;
+    subclass?: { name: string | null };
+    system: { spellcasting: { progression: string } };
+    spellcasting: {
+        progression: string;
+        preparation?: { value: number; max: number | null };
+    };
+}
+
 export interface PaperArtwork {
     src: string;
     isToken: boolean;
@@ -125,6 +136,7 @@ export interface PaperItemRow {
     canEdit: boolean;
     preparation?: string;
     isPrepared?: boolean;
+    canTogglePreparation?: boolean;
     isEquipped?: boolean;
     canEquip?: boolean;
     preview?: string;
@@ -150,6 +162,7 @@ export interface NativeChildRenderer {
 }
 
 export interface PaperItem {
+    hasRecharge?: boolean;
     system: {
         activities?: Pick<
             Collection<string, PaperActivity>,

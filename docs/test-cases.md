@@ -22,7 +22,7 @@ Expected outcome: Both changes persist and affect the appropriate preparation co
 
 ### SPELL-02 Configure slots and casting
 
-1. Open the spell slot configuration. Change the current and maximum of a slot pool, then configure a Pact pool separately.
+1. Change the remaining slots with the pips in Manage Spellbook. Open Configure spell slots to change the maximum. Repeat with a Pact pool.
 2. Open the casting ability control on an actor that permits an override. Select a different ability and record the new attack modifier and save DC. Inspect a class-managed caster as well.
 
 Expected outcome: Each pool displays the stored counts. Attack and save DC come from the D&D system after the ability change. The class-managed caster follows the restrictions of the native editor. Restore the original pools and ability.

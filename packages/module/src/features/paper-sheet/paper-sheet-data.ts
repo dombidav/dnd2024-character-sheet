@@ -172,6 +172,39 @@ export function getSpellPreparation(item: PaperItem): string {
     return prepared === 1 ? 'Prepared' : 'Unprepared';
 }
 
+export function canToggleSpellPreparation(
+    item: PaperItem,
+    isLinked: boolean,
+): boolean {
+    const { level, canPrepare, prepared } = item.system;
+    return (
+        !!level &&
+        canPrepare === true &&
+        (prepared === 0 || prepared === 1) &&
+        !item.hasRecharge &&
+        !isLinked
+    );
+}
+
+export function getPreparationPools(actor: PaperActor) {
+    return Object.values(actor.spellcastingClasses ?? {}).flatMap((item) => {
+        const { preparation, progression } = item.spellcasting;
+        if (!preparation || (!preparation.value && preparation.max === null))
+            return [];
+        const name =
+            item.system.spellcasting.progression === progression
+                ? item.name
+                : item.subclass?.name;
+        return [
+            {
+                name: name ?? item.name,
+                ...preparation,
+                hasLimit: preparation.max !== null,
+            },
+        ];
+    });
+}
+
 export function isCombatItem(type: string, item: PaperItem): boolean {
     return (
         (type === 'weapon' && item.system.equipped === true) ||

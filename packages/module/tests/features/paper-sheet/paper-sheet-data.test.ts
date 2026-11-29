@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    canToggleSpellPreparation,
     formatPreviewText,
     getActivityLabels,
     getSpellPreparation,
@@ -32,6 +33,29 @@ describe('parseHitPoints', () => {
 const itemActions = { use: async () => {}, displayCard: async () => {} };
 
 describe('item summaries', () => {
+    it('offers preparation changes only for manual leveled preparations', () => {
+        const spell = {
+            ...itemActions,
+            system: { level: 1, prepared: 0, canPrepare: true },
+        };
+        expect(canToggleSpellPreparation(spell, false)).toBe(true);
+        expect(canToggleSpellPreparation(spell, true)).toBe(false);
+        expect(
+            canToggleSpellPreparation({ ...spell, hasRecharge: true }, false),
+        ).toBe(false);
+        expect(
+            canToggleSpellPreparation(
+                { ...spell, system: { ...spell.system, prepared: 2 } },
+                false,
+            ),
+        ).toBe(false);
+        expect(
+            canToggleSpellPreparation(
+                { ...spell, system: { ...spell.system, level: 0 } },
+                false,
+            ),
+        ).toBe(false);
+    });
     it('includes equipped weapons and cantrips in combat', () => {
         expect(
             isCombatItem('weapon', {

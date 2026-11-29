@@ -19,6 +19,13 @@
                     {{#if canEdit}}
                         <button type="button" class="paper-item-open" data-action="paperItem" data-operation="edit" aria-label="Edit {{name}}" title="Edit {{name}}"></button>
                         <div class="paper-buttons">
+                            {{#if canTogglePreparation}}
+                                {{#if isPrepared}}
+                                    <button type="button" data-action="paperItem" data-operation="prepare" data-prepared="0" aria-label="Unprepare {{name}}">Unprepare</button>
+                                {{else}}
+                                    <button type="button" data-action="paperItem" data-operation="prepare" data-prepared="1" aria-label="Prepare {{name}}">Prepare</button>
+                                {{/if}}
+                            {{/if}}
                             {{#if canEquip}}
                                 {{#if isEquipped}}
                                     <button type="button" data-action="paperItem" data-operation="equip" data-equipped="false" aria-label="Unequip {{name}}">Unequip</button>
@@ -138,12 +145,18 @@
                             <div><dt>Attack bonus</dt><dd>{{spell.attack}}</dd></div>
                             <div><dt>Save DC</dt><dd>{{spell.dc}}</dd></div>
                         </dl>
+                        {{#if preparationPools}}
+                            <section class="paper-panel"><h3>Prepared spells</h3><dl class="paper-facts">
+                                {{#each preparationPools}}<div><dt>{{name}}</dt><dd>{{value}}{{#if hasLimit}} / {{max}}{{/if}}</dd></div>{{/each}}
+                            </dl></section>
+                        {{/if}}
                         <details open class="paper-panel" data-section="slots">
                             <summary>Spell slots</summary>
                             <dl class="paper-facts">
                                 {{#each slots}}<div><dt>{{#if isPact}}Pact {{/if}}Level {{level}}</dt><dd>{{value}} / {{max}}</dd></div>
                                 {{else}}<div><dd>No spell slots.</dd></div>{{/each}}
                             </dl>
+                            {{#if canEdit}}<div class="paper-buttons paper-rest"><button type="button" data-action="paperSpellSlots">Configure spell slots</button></div>{{/if}}
                         </details>
                     </div>
                 {{else if isInventory}}
@@ -168,7 +181,7 @@
 
                 <section class="paper-column">
                     {{#if isSpells}}
-                        <div class="paper-section-heading"><h2>Spell list</h2></div>
+                        <div class="paper-section-heading"><h2>Spell list</h2>{{#if canEdit}}<button type="button" data-action="paperWorkflow" data-workflow="spells">Manage spellbook</button>{{/if}}</div>
                     {{else if isInventory}}
                         <div class="paper-section-heading"><h2>Equipment</h2></div>
                     {{else}}

@@ -9,11 +9,13 @@ import { type FilePickerConfiguration } from '@client/applications/apps/file-pic
 import { MODULE_ID } from '../../module-id.ts';
 import { settings } from '../../settings.ts';
 import { openStatEditor } from './paper-sheet-stats.ts';
+import { openActorConfig, openPaperWorkflow } from './paper-sheet-native.ts';
 import {
     ABILITIES,
     FIELD_PATHS,
     SKILLS,
     VIEWS,
+    canToggleSpellPreparation,
     canUseItem,
     getAbilityScore,
     getActivityLabels,
@@ -21,6 +23,7 @@ import {
     getFieldValue,
     getItemPreview,
     getPreparedChecks,
+    getPreparationPools,
     getSpellPreparation,
     hasKey,
     isCombatItem,
@@ -100,6 +103,8 @@ export function registerPaperSheet(): void {
                 paperPortrait: PaperCharacterSheet.#openPortrait,
                 paperArtwork: PaperCharacterSheet.#toggleArtwork,
                 paperStat: PaperCharacterSheet.#configureStat,
+                paperWorkflow: PaperCharacterSheet.#openWorkflow,
+                paperSpellSlots: PaperCharacterSheet.#configureSlots,
             },
         };
 
@@ -115,7 +120,7 @@ export function registerPaperSheet(): void {
         #sections = new Map<string, boolean>();
         #pendingFields = new Set<PaperField>();
         #pendingUses = new Set<string>();
-        #pendingEquipment = new Set<string>();
+        #pendingItemUpdates = new Set<string>();
         #replacedHpInputs = new WeakSet<HTMLInputElement>();
         #search = {
             actions: '',
@@ -250,6 +255,14 @@ export function registerPaperSheet(): void {
                     canUse: canEdit && view !== 'details' && canUseItem(item),
                     canEdit: canEdit && item.isOwner,
                     preparation,
+                    canTogglePreparation:
+                        view === 'spells' &&
+                        canEdit &&
+                        item.isOwner &&
+                        canToggleSpellPreparation(
+                            item,
+                            !!item.getFlag('dnd5e', 'cachedFor'),
+                        ),
                     isPrepared:
                         preparation === 'Prepared' ||
                         preparation === 'Always prepared',
@@ -305,6 +318,7 @@ export function registerPaperSheet(): void {
                 return {
                     ...common,
                     spell: attributes.spell,
+                    preparationPools: getPreparationPools(actor),
                     slots: ResourceUtils.getSpellSlots(actor).map((slot) => ({
                         ...slot,
                         isPact: slot.key === 'pact',
@@ -858,24 +872,37 @@ export function registerPaperSheet(): void {
             if (!id) return;
             const item = this.actor.items.get(id);
             if (!item?.isOwner || !isPaperItem(item)) return;
-            if (target.dataset.operation === 'equip') {
+            if (target.dataset.operation === 'prepare') {
+                const state = target.dataset.prepared;
+                if (
+                    this.#view !== 'spells' ||
+                    item.type !== 'spell' ||
+                    (state !== '0' && state !== '1') ||
+                    !canToggleSpellPreparation(
+                        item,
+                        !!item.getFlag('dnd5e', 'cachedFor'),
+                    )
+                )
+                    return;
+                const next = Number(state);
+                if (item.system.prepared !== next)
+                    await this.#updateItemState(id, item, {
+                        'system.prepared': next,
+                    });
+            } else if (target.dataset.operation === 'equip') {
                 const requested = target.dataset.equipped;
                 if (
                     this.#view !== 'inventory' ||
                     !inventoryTypes.has(item.type) ||
                     (requested !== 'true' && requested !== 'false') ||
-                    typeof item.system.equipped !== 'boolean' ||
-                    this.#pendingEquipment.has(id)
+                    typeof item.system.equipped !== 'boolean'
                 )
                     return;
                 const shouldEquip = requested === 'true';
                 if (item.system.equipped === shouldEquip) return;
-                this.#pendingEquipment.add(id);
-                try {
-                    await item.update({ 'system.equipped': shouldEquip });
-                } finally {
-                    this.#pendingEquipment.delete(id);
-                }
+                await this.#updateItemState(id, item, {
+                    'system.equipped': shouldEquip,
+                });
             } else if (target.dataset.operation === 'chat') {
                 await item.displayCard();
             } else if (
@@ -897,6 +924,38 @@ export function registerPaperSheet(): void {
                     sheet?.render(true);
                 }
             }
+        }
+
+        async #updateItemState(
+            id: string,
+            item: NonNullable<ReturnType<PaperActor['items']['get']>>,
+            patch: Record<string, unknown>,
+        ): Promise<void> {
+            if (this.#pendingItemUpdates.has(id)) return;
+            this.#pendingItemUpdates.add(id);
+            try {
+                await item.update(patch);
+            } finally {
+                this.#pendingItemUpdates.delete(id);
+            }
+        }
+
+        static async #openWorkflow(
+            this: PaperCharacterSheet,
+            _event: PointerEvent,
+            target: HTMLElement,
+        ): Promise<void> {
+            if (this.isEditable && this.#canReadStats)
+                await openPaperWorkflow(
+                    this,
+                    this.actor,
+                    target.dataset.workflow,
+                );
+        }
+
+        static async #configureSlots(this: PaperCharacterSheet): Promise<void> {
+            if (this.isEditable && this.#canReadStats)
+                await openActorConfig(this, this.actor, 'SpellSlotsConfig');
         }
     }
 
