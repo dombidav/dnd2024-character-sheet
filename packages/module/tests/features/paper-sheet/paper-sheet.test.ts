@@ -227,15 +227,22 @@ describe('Paper Character Sheet', () => {
         registerPaperSheet();
         const Sheet = registerSheet.mock.calls[0]![2];
         const dialog = {};
+        const options = { force: true };
         const rollAbilityCheck = vi.fn<
             (
                 config: object,
                 dialog: {
-                    sheet: { _renderChild(app: object): Promise<unknown> };
+                    sheet: {
+                        _renderChild(
+                            app: object,
+                            options?: object,
+                        ): Promise<unknown>;
+                    };
                 },
             ) => Promise<void>
         >(async (_config, { sheet }) => {
             await sheet._renderChild(dialog);
+            await sheet._renderChild(dialog, options);
         });
         const sheet = new Sheet({ rollAbilityCheck });
         const event = {};
@@ -246,7 +253,9 @@ describe('Paper Character Sheet', () => {
             { ability: 'str', event },
             { sheet },
         );
-        expect(sheet.renderChild).toHaveBeenCalledExactlyOnceWith(dialog);
+        expect(sheet.renderChild).toHaveBeenNthCalledWith(1, dialog, undefined);
+        expect(sheet.renderChild).toHaveBeenNthCalledWith(2, dialog, options);
+        expect(sheet.renderChild).toHaveBeenCalledTimes(2);
     });
 
     it('passes concentration saving throws to the native actor', async () => {

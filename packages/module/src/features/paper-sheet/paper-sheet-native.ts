@@ -227,7 +227,7 @@ async function browseForItem(
             : undefined;
     const uuid = await (Browser as unknown as PaperCompendiumBrowser).selectOne(
         { filters: { locked: { types } } },
-        windowId ? { window: { detached: true, windowId } } : {},
+        windowId ? { window: { windowId } } : {},
     );
     if (!uuid || !actor.isOwner) return;
     const item = await foundry.utils.fromUuid(uuid);
