@@ -701,6 +701,33 @@
                     </div>
 
                     <div
+                        class="inventory-tabs"
+                        role="tablist"
+                        aria-label="Inventory views"
+                    >
+                        <button
+                            id="inventory-tab-all"
+                            type="button"
+                            role="tab"
+                            aria-selected="true"
+                            aria-controls="inventory-all"
+                            data-inventory-view="all"
+                        >
+                            All items
+                        </button>
+                        <button
+                            id="inventory-tab-containers"
+                            type="button"
+                            role="tab"
+                            aria-selected="false"
+                            aria-controls="inventory-panes"
+                            data-inventory-view="containers"
+                            tabindex="-1"
+                        >
+                            Containers
+                        </button>
+                    </div>
+                    <div
                         class="inventory-stores"
                         id="inventory-stores"
                         role="group"
@@ -727,7 +754,21 @@
                             </select>
                         </label>
                     </div>
-                    <div class="inventory-panes" id="inventory-panes"></div>
+                    <div
+                        class="panel inventory-all"
+                        id="inventory-all"
+                        role="tabpanel"
+                        aria-labelledby="inventory-tab-all"
+                        tabindex="0"
+                    ></div>
+                    <div
+                        class="inventory-panes"
+                        id="inventory-panes"
+                        role="tabpanel"
+                        aria-labelledby="inventory-tab-containers"
+                        tabindex="0"
+                        hidden
+                    ></div>
                 </section>
 
                 <section

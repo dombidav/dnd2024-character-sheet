@@ -51,6 +51,34 @@
     font: bold 1.14rem var(--display);
 }
 
+.inventory-tabs {
+    display: flex;
+    gap: 0.35rem;
+    margin-block-end: 0.65rem;
+    border-block-end: 1px solid var(--line-strong);
+}
+
+.inventory-tabs button {
+    min-block-size: 2.5rem;
+    padding: 0.35rem 0.7rem;
+    border: 0;
+    border-block-end: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.inventory-tabs button:hover {
+    background: var(--hover);
+}
+
+.inventory-tabs button[aria-selected='true'] {
+    border-block-end-color: var(--accent);
+    color: var(--accent-deep);
+    background: var(--accent-wash);
+}
+
 .inventory-stores {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
@@ -112,6 +140,17 @@
     font-size: 0.7rem;
 }
 
+.inventory-original,
+.inventory-store .inventory-original,
+.inventory-choice .inventory-original {
+    display: inline;
+    color: var(--muted);
+    font-family: var(--ui);
+    font-size: 0.73em;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
 .inventory-capacity {
     display: grid;
     gap: 0.2rem;
@@ -168,7 +207,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.inventory-pane {
+.inventory-pane,
+.inventory-all {
     min-inline-size: 0;
     overflow: clip;
     background: var(--inventory-slot);
@@ -193,7 +233,14 @@
     margin-block-start: 0.2rem;
 }
 
-.inventory-remove {
+.inventory-pane-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.inventory-remove,
+.inventory-rename {
     min-block-size: 2.15rem;
     padding-inline: 0.42rem;
 }
@@ -297,6 +344,26 @@
     inline-size: calc(100% - 0.6rem);
 }
 
+.inventory-location {
+    align-self: center;
+    max-inline-size: calc(100% - 0.6rem);
+    margin-block-end: 0.32rem;
+    padding: 0.1rem 0.34rem;
+    border: 1px solid var(--line);
+    border-radius: 0.3rem;
+    background: var(--wash);
+    color: var(--muted);
+    font-size: 0.69rem;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.inventory-location.is-equipped {
+    background: var(--brass-wash);
+    color: var(--brass);
+}
+
 .inventory-equip {
     padding: 0.1rem 0.2rem;
     border: 1px solid var(--line);
@@ -390,6 +457,28 @@
     color: var(--accent-deep);
 }
 
+.inventory-name-field {
+    display: block;
+    margin-block-end: 0.3rem;
+    color: var(--ink);
+    font-weight: 650;
+}
+
+.inventory-name-input {
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 0.25rem;
+    background: var(--paper);
+}
+
+.inventory-rename-hint {
+    margin-block-start: 0.3rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
 #inventory-dialog {
     max-block-size: calc(100% - 1.5rem);
     overflow: auto;
@@ -434,9 +523,19 @@
         );
     }
 
+    .inventory-pane-heading {
+        grid-template-columns: 2.6rem minmax(0, 1fr);
+    }
+
+    .inventory-pane-actions {
+        grid-column: 2;
+    }
+
     .inventory-move,
     .inventory-heading .outline,
-    .inventory-remove {
+    .inventory-remove,
+    .inventory-rename,
+    .inventory-tabs button {
         min-block-size: 2.75rem;
     }
 
@@ -452,6 +551,7 @@
 
     .inventory-move,
     .inventory-remove,
+    .inventory-rename,
     #inventory-dialog .outline {
         min-block-size: 2.75rem;
     }

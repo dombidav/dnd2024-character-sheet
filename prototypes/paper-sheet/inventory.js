@@ -7,6 +7,8 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     const view = byId('inventory');
     const stores = byId('inventory-stores');
     const panes = byId('inventory-panes');
+    const allItems = byId('inventory-all');
+    const tabs = [...view.querySelectorAll('[data-inventory-view]')];
     const weightSummary = byId('inventory-weight');
     const search = byId('item-search');
     const filter = byId('item-filter');
@@ -23,8 +25,13 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         icon: 11,
     };
     const types = {
-        backpack: { name: 'Backpack', tare: 500, capacity: 3000, icon: 9 },
-        pouch: { name: 'Pouch', tare: 100, capacity: 600, icon: 10 },
+        backpack: {
+            originalName: 'Backpack',
+            tare: 500,
+            capacity: 3000,
+            icon: 9,
+        },
+        pouch: { originalName: 'Pouch', tare: 100, capacity: 600, icon: 10 },
     };
     const containers = new Map([
         [carried.id, carried],
@@ -50,9 +57,9 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     // Store mock weights in hundredths of a pound so an exact capacity stays valid.
     const items = new Map(
         [
-            ['longbow', 'weapon', 200, 1, 0, carried.id, true],
-            ['shortsword', 'weapon', 200, 1, 1, carried.id, true],
-            ['studded-leather', 'armor', 1300, 1, 2, carried.id, true],
+            ['longbow', 'weapon', 200, 1, 0, carried.id],
+            ['shortsword', 'weapon', 200, 1, 1, carried.id],
+            ['studded-leather', 'armor', 1300, 1, 2, carried.id],
             ['arrows', 'gear', 5, 20, 3, carried.id],
             ['waterskin', 'gear', 500, 1, 12, carried.id],
             ['bedroll', 'gear', 700, 1, 4, 'trail-backpack'],
@@ -61,32 +68,22 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             ['rations', 'consumable', 200, 3, 8, 'trail-backpack'],
             ['healing-potion', 'consumable', 50, 2, 5, 'belt-pouch'],
             ['compass', 'gear', 50, 1, 13, 'belt-pouch'],
-        ].map(
-            ([
+        ].map(([id, category, unitWeight, quantity, icon, parentId]) => [
+            id,
+            {
                 id,
                 category,
                 unitWeight,
                 quantity,
                 icon,
                 parentId,
-                isEquipped,
-            ]) => [
-                id,
-                {
-                    id,
-                    category,
-                    unitWeight,
-                    quantity,
-                    icon,
-                    parentId,
-                    isEquipped,
-                    name: entries[id][0],
-                },
-            ],
-        ),
+                name: entries[id][0],
+            },
+        ]),
     );
 
     let activeId = carried.id;
+    let isAllItems = true;
     let comparedId = 'trail-backpack';
     let nextContainer = 1;
     let loads = new Map();
@@ -101,6 +98,32 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         'quantity' in entry
             ? entry.unitWeight * entry.quantity
             : entry.tare + loads.get(entry.id);
+    const htmlEntities = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    };
+    const escapeHtml = (value) =>
+        value.replace(/[&<>"']/g, (char) => htmlEntities[char]);
+
+    function stock() {
+        return [...containers.values()]
+            .filter((store) => store.originalName)
+            .concat([...items.values()]);
+    }
+
+    function displayName(entry) {
+        const original = entry.originalName;
+        const name = entry.name ?? original;
+        return (
+            escapeHtml(name) +
+            (original && original !== name
+                ? ` <small class="inventory-original">(${escapeHtml(original)})</small>`
+                : '')
+        );
+    }
 
     function storagePath(id) {
         const path = [];
@@ -139,12 +162,17 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             return 'Cannot move inside this container';
         const previousPath = storagePath(entry.parentId);
         const weight = entryWeight(entry);
-        const full = destinationPath.find(
-            (id) =>
-                !previousPath.includes(id) &&
-                loads.get(id) + weight > containers.get(id).capacity,
+        const full = fullStorage(
+            destinationPath.filter((id) => !previousPath.includes(id)),
+            weight,
         );
         return full ? containers.get(full).name + ' has no room' : '';
+    }
+
+    function fullStorage(path, weight) {
+        return path.find(
+            (id) => loads.get(id) + weight > containers.get(id).capacity,
+        );
     }
 
     function artwork(icon) {
@@ -163,24 +191,31 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         const weight = loads.get(store.id);
         return `<span class="inventory-capacity">
             <span>${pounds(weight)} <span class="inventory-capacity-limit">/ ${pounds(store.capacity)} lb</span></span>
-            <progress max="${store.capacity}" value="${weight}" ${isHidden ? 'aria-hidden="true"' : 'aria-label="' + store.name + ' capacity" aria-valuetext="' + pounds(weight) + ' of ' + pounds(store.capacity) + ' pounds"'}></progress>
+            <progress max="${store.capacity}" value="${weight}" ${isHidden ? 'aria-hidden="true"' : 'aria-label="' + escapeHtml(store.name) + ' capacity" aria-valuetext="' + pounds(weight) + ' of ' + pounds(store.capacity) + ' pounds"'}></progress>
         </span>`;
     }
 
     function storageButton(store) {
         const parent = containers.get(store.parentId);
-        return `<button type="button" class="inventory-store" data-inventory-action="select" data-destination="${store.id}" aria-pressed="${store.id === activeId}">
+        return `<button type="button" class="inventory-store" data-inventory-action="select" data-destination="${store.id}" aria-pressed="${!isAllItems && store.id === activeId}">
             ${artwork(store.icon)}
             <span class="inventory-store-copy">
-                <strong>${store.name}</strong>
-                ${parent && parent !== carried ? '<small>In ' + parent.name + '</small>' : ''}
+                <strong>${displayName(store)}</strong>
+                ${parent && parent !== carried ? '<small>In ' + displayName(parent) + '</small>' : ''}
                 ${capacity(store, true)}
             </span>
         </button>`;
     }
 
     function itemCard(entry) {
-        const isContainer = 'capacity' in entry;
+        const isContainer = Boolean(entry.originalName);
+        const isEquipped = entry.parentId === carried.id;
+        const canToggleEquip =
+            isEquipped ||
+            entry.category === 'weapon' ||
+            entry.category === 'armor';
+        const name = escapeHtml(entry.name);
+        const parent = containers.get(entry.parentId);
         const details = isContainer
             ? 'data-inventory-action="select" data-destination="' +
               entry.id +
@@ -188,60 +223,86 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             : 'data-entry="' + entry.id + '"';
         return `<article class="inventory-item" draggable="true" data-stock-id="${entry.id}"${isContainer ? ' data-destination="' + entry.id + '"' : ''}>
             <span class="inventory-drag-handle" draggable="true" aria-hidden="true" title="Drag to another container">⠿</span>
-            <button class="inventory-item-face" type="button" draggable="true" ${details} aria-label="${isContainer ? 'Open ' : 'Details for '}${entry.name}">
+            <button class="inventory-item-face" type="button" draggable="true" ${details} aria-label="${isContainer ? 'Open ' : 'Details for '}${name}">
                 ${artwork(entry.icon)}
                 ${isContainer ? '' : '<span class="inventory-quantity-mark">×' + entry.quantity + '</span>'}
-                <strong>${entry.name}</strong>
+                <strong>${displayName(entry)}</strong>
             </button>
             <div class="inventory-item-meta">
                 ${isContainer ? capacity(entry) : '<span>' + pounds(entryWeight(entry)) + ' lb</span>'}
-                ${entry.isEquipped === undefined ? '' : '<button class="inventory-equip" type="button" data-inventory-action="equip" aria-label="Equip ' + entry.name + '" aria-pressed="' + entry.isEquipped + '">' + (entry.isEquipped ? 'Equipped' : 'Equip') + '</button>'}
+                ${canToggleEquip ? `<button class="inventory-equip" type="button" data-inventory-action="equip" aria-label="Equip ${name}" aria-pressed="${isEquipped}">${isEquipped ? 'Equipped' : 'Equip'}</button>` : ''}
             </div>
+            ${isAllItems ? `<p class="inventory-location${isEquipped ? ' is-equipped' : ''}"><span class="sr-only">Location </span>${displayName(parent)}</p>` : ''}
             <div class="inventory-item-actions">
-                <button type="button" class="outline inventory-move" data-inventory-action="move" aria-label="Move to for ${entry.name}">Move to <span aria-hidden="true">↗</span></button>
+                <button type="button" class="outline inventory-move" data-inventory-action="move" aria-label="Move to for ${name}">Move to <span aria-hidden="true">↗</span></button>
                 ${
                     isContainer
-                        ? ''
+                        ? `<button type="button" class="outline inventory-rename" data-inventory-action="rename" aria-label="Rename ${name}">Rename</button>`
                         : `<div class="inventory-quantity">
-                    <button type="button" class="compact" data-inventory-action="decrement" aria-label="Remove one ${entry.name}" ${entry.quantity ? '' : 'disabled'}>−</button>
-                    <button type="button" class="compact" data-inventory-action="increment" aria-label="Add one ${entry.name}">+</button>
+                    <button type="button" class="compact" data-inventory-action="decrement" aria-label="Remove one ${name}" ${entry.quantity ? '' : 'disabled'}>−</button>
+                    <button type="button" class="compact" data-inventory-action="increment" aria-label="Add one ${name}">+</button>
                 </div>`
                 }
             </div>
         </article>`;
     }
 
-    function pane(store, query, category) {
-        const contents = [...containers.values(), ...items.values()].filter(
-            (entry) => entry.parentId === store.id,
-        );
+    function itemGrid(contents, query, category, empty) {
         const visible = contents.filter(
             (entry) =>
-                entry.name.toLowerCase().includes(query) &&
+                (entry.name.toLowerCase().includes(query) ||
+                    entry.originalName?.toLowerCase().includes(query)) &&
                 (category === 'all' ||
                     (entry.category ?? 'container') === category),
         );
-        return `<section class="panel inventory-pane" data-destination="${store.id}" data-current="${store.id === activeId}" aria-label="${store.name} contents">
+        return `<div class="inventory-grid">
+            ${visible.length ? visible.map(itemCard).join('') : `<p class="inventory-empty">${contents.length ? 'No matching items.' : empty}</p>`}
+        </div>`;
+    }
+
+    function pane(store, contents, query, category) {
+        const name = escapeHtml(store.name);
+        return `<section class="panel inventory-pane" data-destination="${store.id}" data-current="${store.id === activeId}" aria-label="${name} contents">
             <header class="inventory-pane-heading">
                 ${artwork(store.icon)}
                 <div class="inventory-pane-copy">
-                    <h3>${store.name}</h3>
+                    <h3>${displayName(store)}</h3>
                     ${capacity(store)}
                 </div>
-                ${store === carried ? '' : `<button type="button" class="outline inventory-remove" data-inventory-action="remove" data-entry-id="${store.id}" aria-label="Remove ${store.name}">Remove</button>`}
+                ${
+                    store.originalName
+                        ? `<div class="inventory-pane-actions">
+                    <button type="button" class="outline inventory-rename" data-inventory-action="rename" data-entry-id="${store.id}" aria-label="Rename ${name}">Rename</button>
+                    <button type="button" class="outline inventory-remove" data-inventory-action="remove" data-entry-id="${store.id}" aria-label="Remove ${name}">Remove</button>
+                </div>`
+                        : ''
+                }
             </header>
-            <div class="inventory-grid">
-                ${visible.length ? visible.map(itemCard).join('') : '<p class="inventory-empty">' + (contents.length ? 'No matching items.' : 'Empty · drop items here') + '</p>'}
-            </div>
+            ${itemGrid(
+                contents.filter((entry) => entry.parentId === store.id),
+                query,
+                category,
+                'Empty · drop items here',
+            )}
         </section>`;
     }
 
     function renderPanes() {
         const query = search.value.trim().toLowerCase();
+        const contents = stock();
+        if (isAllItems) {
+            allItems.innerHTML = itemGrid(
+                contents,
+                query,
+                filter.value,
+                'No items.',
+            );
+            return;
+        }
         const compared = containers.get(comparedId);
         panes.innerHTML =
-            pane(carried, query, filter.value) +
-            (compared ? pane(compared, query, filter.value) : '');
+            pane(carried, contents, query, filter.value) +
+            (compared ? pane(compared, contents, query, filter.value) : '');
         panes.dataset.comparing = String(Boolean(compared));
     }
 
@@ -254,6 +315,19 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     function selectStorage(id) {
         activeId = id;
         if (id !== carried.id) comparedId = id;
+    }
+
+    function activateInventoryTab(tab) {
+        isAllItems = tab.dataset.inventoryView === 'all';
+        allItems.hidden = !isAllItems;
+        panes.hidden = isAllItems;
+        (isAllItems ? panes : allItems).replaceChildren();
+        for (const option of tabs) {
+            const isActive = option === tab;
+            option.setAttribute('aria-selected', String(isActive));
+            option.tabIndex = isActive ? 0 : -1;
+        }
+        render();
     }
 
     function focusStore() {
@@ -270,15 +344,18 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         }
 
         const cardSelector = `[data-stock-id="${entry.id}"]`;
-        const previous = panes
+        const renderedView = isAllItems ? allItems : panes;
+        const previous = renderedView
             .querySelector(cardSelector)
             ?.getBoundingClientRect();
+        const wasEquipped = entry.parentId === carried.id;
+        const isEquipped = destination === carried;
         entry.parentId = destination.id;
-        selectStorage(destination.id);
+        if (!isAllItems) selectStorage(destination.id);
         measureLoads();
         render();
 
-        const card = panes.querySelector(cardSelector);
+        const card = renderedView.querySelector(cardSelector);
         card?.querySelector('[data-inventory-action="move"]')?.focus({
             preventScroll: true,
         });
@@ -297,7 +374,13 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 { duration: 280, easing: 'cubic-bezier(.2,.75,.25,1)' },
             );
         }
-        notify(`${entry.name} moved to ${destination.name}.`);
+        const equipmentChange =
+            isEquipped === wasEquipped
+                ? ''
+                : isEquipped
+                  ? ' and equipped'
+                  : ' and unequipped';
+        notify(`${entry.name} moved to ${destination.name}${equipmentChange}.`);
     }
 
     function showDialog(title, content, onChoose) {
@@ -314,9 +397,9 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         if (dialog.returnValue) choose?.(dialog.returnValue);
     });
 
-    function choice(value, name, icon, detail, isDisabled = false) {
+    function choice(value, entry, detail, isDisabled = false) {
         return `<button type="submit" class="inventory-choice" value="${value}" ${isDisabled ? 'disabled' : ''}>
-            ${artwork(icon)}<span><strong>${name}</strong><small>${detail}</small></span>
+            ${artwork(entry.icon)}<span><strong>${displayName(entry)}</strong><small>${escapeHtml(detail)}</small></span>
         </button>`;
     }
 
@@ -330,12 +413,19 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 ? candidates
                       .map((store) => {
                           const issue = moveIssue(entry, store);
-                          const label = `${pounds(loads.get(store.id))} / ${pounds(store.capacity)} lb`;
+                          const weight = `${pounds(loads.get(store.id))} / ${pounds(store.capacity)} lb`;
+                          const change =
+                              store === carried
+                                  ? 'Equip'
+                                  : entry.parentId === carried.id
+                                    ? 'Unequip'
+                                    : '';
                           return choice(
                               store.id,
-                              store.name,
-                              store.icon,
-                              issue ? `${label} · ${issue}` : label,
+                              store,
+                              [weight, issue || change]
+                                  .filter(Boolean)
+                                  .join(' · '),
                               Boolean(issue),
                           );
                       })
@@ -352,8 +442,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 .map(([key, type]) =>
                     choice(
                         key,
-                        type.name,
-                        type.icon,
+                        type,
                         `${pounds(type.capacity)} lb capacity · ${pounds(type.tare)} lb empty`,
                         loads.get(carried.id) + type.tare > carried.capacity,
                     ),
@@ -361,36 +450,59 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                 .join(''),
             (key) => {
                 const type = types[key];
-                const sequence = ++nextContainer;
-                const id = `container-${sequence}`;
-                const name = `${type.name} ${sequence}`;
+                const id = `container-${++nextContainer}`;
+                const name = type.originalName;
                 containers.set(id, { ...type, id, name, parentId: carried.id });
                 selectStorage(id);
                 measureLoads();
-                render();
+                activateInventoryTab(tabs[1]);
                 focusStore();
                 notify(`${name} added.`);
             },
         );
     }
 
-    function removeContainer(store) {
-        const contents = [...containers.values(), ...items.values()].filter(
-            (entry) => entry.parentId === store.id,
+    function renameContainer(store) {
+        const original = escapeHtml(store.originalName);
+        showDialog(
+            `Rename ${store.name}`,
+            `<label class="inventory-name-field" for="inventory-container-name">Container name</label>
+             <input type="text" class="inventory-name-input" id="inventory-container-name" maxlength="56" value="${escapeHtml(store.name)}" placeholder="${original}" aria-describedby="inventory-rename-hint" autofocus>
+             <p class="inventory-rename-hint" id="inventory-rename-hint">Leave blank to use ${original}.</p>
+             <button class="outline primary inventory-confirm" type="submit" value="save">Save name</button>`,
+            () => {
+                const name =
+                    byId('inventory-container-name').value.trim() ||
+                    store.originalName;
+                if (name === store.name) return;
+                store.name = name;
+                render();
+                const rendered = isAllItems ? allItems : panes;
+                rendered
+                    .querySelector(
+                        `button[data-inventory-action="rename"][data-entry-id="${store.id}"], [data-stock-id="${store.id}"] button[data-inventory-action="rename"]`,
+                    )
+                    ?.focus({ preventScroll: true });
+                notify(`Container renamed to ${name}.`);
+            },
         );
+    }
+
+    function removeContainer(store) {
+        const contents = stock().filter((entry) => entry.parentId === store.id);
         const parent = containers.get(store.parentId);
         showDialog(
             `Remove ${store.name}?`,
-            `<p>${contents.length ? 'Its contents will move to ' + parent.name + '.' : 'This container is empty.'}</p>
+            `<p>${contents.length ? 'Its contents will move to ' + escapeHtml(parent.name) + '.' : 'This container is empty.'}</p>
              <button class="outline inventory-confirm" type="submit" value="remove">Remove container</button>`,
             () => {
                 for (const item of contents) item.parentId = parent.id;
                 containers.delete(store.id);
                 if (comparedId === store.id) comparedId = undefined;
                 selectStorage(parent.id);
-                comparedId ??= [...containers.keys()].find(
-                    (id) => id !== carried.id,
-                );
+                comparedId ??= [...containers.values()].find(
+                    (entry) => entry.originalName,
+                )?.id;
                 measureLoads();
                 render();
                 focusStore();
@@ -400,20 +512,28 @@ globalThis.initializePaperInventory = function initializePaperInventory(
     }
 
     view.addEventListener('click', (event) => {
-        const button = event.target.closest('button[data-inventory-action]');
+        const button = event.target.closest(
+            'button[data-inventory-action], button[data-inventory-view]',
+        );
         if (!button) return;
         const {
             inventoryAction: action,
+            inventoryView,
             destination,
             entryId,
         } = button.dataset;
+        if (inventoryView) {
+            activateInventoryTab(button);
+            return;
+        }
         if (action === 'add') {
             addContainer();
             return;
         }
         if (action === 'select') {
             selectStorage(destination);
-            render();
+            if (isAllItems) activateInventoryTab(tabs[1]);
+            else render();
             focusStore();
             return;
         }
@@ -423,18 +543,17 @@ globalThis.initializePaperInventory = function initializePaperInventory(
         );
         if (!entry) return;
         if (action === 'move') chooseDestination(entry);
+        else if (action === 'rename') renameContainer(entry);
         else if (action === 'remove') removeContainer(entry);
         else if (action === 'equip') {
-            entry.isEquipped = !entry.isEquipped;
-            button.textContent = entry.isEquipped ? 'Equipped' : 'Equip';
-            button.setAttribute('aria-pressed', String(entry.isEquipped));
+            if (entry.parentId === carried.id) chooseDestination(entry);
+            else moveEntry(entry, carried);
         } else if (action === 'increment' || action === 'decrement') {
             const isIncreasing = action === 'increment';
             if (isIncreasing) {
-                const full = storagePath(entry.parentId).find(
-                    (id) =>
-                        loads.get(id) + entry.unitWeight >
-                        containers.get(id).capacity,
+                const full = fullStorage(
+                    storagePath(entry.parentId),
+                    entry.unitWeight,
                 );
                 if (full) {
                     notify(`${containers.get(full).name} has no room.`);
@@ -447,7 +566,7 @@ globalThis.initializePaperInventory = function initializePaperInventory(
             );
             measureLoads();
             render();
-            const next = panes.querySelector(
+            const next = (isAllItems ? allItems : panes).querySelector(
                 `[data-stock-id="${entry.id}"] [data-inventory-action="${action}"]`,
             );
             if (next?.disabled)
@@ -456,6 +575,21 @@ globalThis.initializePaperInventory = function initializePaperInventory(
                     .focus({ preventScroll: true });
             else next?.focus({ preventScroll: true });
         }
+    });
+
+    tabs[0].parentElement.addEventListener('keydown', (event) => {
+        const current = tabs.indexOf(event.target);
+        if (current < 0) return;
+        const next = {
+            ArrowLeft: 1 - current,
+            ArrowRight: 1 - current,
+            Home: 0,
+            End: 1,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        activateInventoryTab(tabs[next]);
+        tabs[next].focus();
     });
 
     function clearTarget() {

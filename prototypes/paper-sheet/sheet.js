@@ -278,7 +278,7 @@ makePips('failures', 3, 0, 'Failure');
 makePips('slots-1', 4, 3, 'Level 1 slot');
 makePips('slots-2', 3, 2, 'Level 2 slot');
 
-const views = [...doc.querySelectorAll('[role="tab"]')];
+const views = [...doc.querySelectorAll('.tabs [role="tab"]')];
 const themes = doc.querySelectorAll('[data-theme-choice]');
 const hp = byId('hp');
 const hpMeter = byId('hp-meter');
@@ -455,7 +455,7 @@ doc.addEventListener('click', (event) => {
         } catch {
             // Storage is optional in the standalone preview.
         }
-    } else if (button.getAttribute('role') === 'tab') {
+    } else if (views.includes(button)) {
         activateView(button);
     } else if (id === 'mode') {
         const isEditing = togglePressed(button);
