@@ -1,6 +1,6 @@
 # Paper Character Sheet
 
-An alternative character sheet for Foundry VTT v14 and D&D 5e. The first proof of concept provides a responsive layout, native rolls and item actions, and direct HP editing. See the [PoC guide](docs/paper-sheet-poc.md) for installation and live checks.
+An alternative character sheet for Foundry VTT v14 and D&D 5e. It provides a responsive layout, native rolls and item actions, and direct HP editing. See the [PoC guide](docs/paper-sheet-poc.md) for installation and the [manual test cases](docs/test-cases.md) for full sheet coverage.
 
 The [project wiki](docs/README.md) collects complete utility and type references, architecture guidance, lifecycle and feature examples, testing, troubleshooting, and local build/release workflows.
 
@@ -46,7 +46,9 @@ The [foundry-core API reference](packages/foundry-core/README.md) covers verifie
 | `npm run release:patch` | Validate and create the next patch release                                          |
 | `npm run release:minor` | Validate and create the next minor release                                          |
 | `npm run release:major` | Validate and create the next major release                                          |
-| `npm run release:package` | Build and archive the current GitHub tag without changing its version or publishing |
+| `npm run release:package -- patch` | Bump the root patch version and build a local module ZIP |
+| `npm run release:package -- minor` | Bump the root minor version and build a local module ZIP |
+| `npm run release:package` | Build and archive the version selected by a GitHub release tag |
 
 There is no development server or watch build. Rebuild and reload Foundry to see runtime changes. Tests mock only the Foundry globals used by the module; no full runtime emulator or browser test framework is included.
 
@@ -120,7 +122,7 @@ Put distributable assets in `packages/module/static`. Vite copies them and gener
 ```text
 dist/module/
 ├── module.json
-├── scripts/main.js
+├── scripts/main-<hash>.js
 ├── styles/paper-sheet.css
 └── templates/
 ```
@@ -137,6 +139,8 @@ For local installation, copy `dist/module` into `<Foundry user data>/Data/module
 
 ## Releases
 
+Every newly packaged module ZIP requires a **patch or minor version increase**, including test packages and rebuilds of the same source. For Sqyre or other local packages, run `npm run release:package -- patch` or `npm run release:package -- minor`. Commit the updated root `package.json` and `package-lock.json`. If an upload needs retrying, upload the existing ZIP again. The GitHub workflow uses the version already incremented by the release tag. See [local packaging and versioning](docs/build-and-release.md#local-zip-packaging).
+
 First commit all changes and configure your Git author identity. A release requires a clean working tree and an existing Git commit. From root `1.0.0`, patch/minor/major yield `1.0.1`, `1.1.0`, or `2.0.0` respectively.
 
 The release script:
@@ -148,7 +152,7 @@ The release script:
 5. Commits the root version files and creates an annotated `v<version>` Git tag only after ZIP creation succeeds.
 6. Pushes the selected branch and, by default, the release tag. Both refs are pushed atomically when enabled; no force push or implicit follow-tags is used.
 
-The ZIP directly contains `module.json`, `scripts/main.js`, and any static assets, with no parent folder. Development files and symbolic links are rejected. Existing archives are never overwritten. Archives are ignored by Git; `releases/.gitkeep` is tracked.
+The ZIP directly contains `module.json`, the content-hashed script referenced by the manifest, and the static assets. Development files and symbolic links are rejected. Existing archives are never overwritten. Git tracks `releases/.gitkeep` and ignores the ZIPs.
 
 On failure before finalization, temporary calculation files and generated build/archive output are cleaned up. If npm already changed version metadata, the script leaves it available for inspection and prints recovery commands. Review both staged and unstaged changes before restoring anything. If tagging fails after the commit, keep the valid ZIP/commit and create the missing tag as instructed; do not increment again.
 

@@ -163,7 +163,9 @@ For a specific older release, its uploaded manifest is available at `https://git
 
 If checks/build/package fail, fix the cause before creating a new version; inspect the failed Actions run. A transient failure may be retried with **Re-run failed jobs**. If asset upload fails, inspect any remaining draft before retrying: the workflow refuses to overwrite an existing release. Remove an unpublished incomplete draft deliberately before retrying the same tag. Published releases and their assets should remain unchanged; ship a new version for corrections.
 
-For a local ZIP, run `npm run check` first, then use `npm run release:package -- patch` or `npm run release:package -- minor`. Every local packaging run increments the root version and lockfile before building. The command keeps existing ZIPs, restores version metadata if packaging fails, and leaves commits and tags to the caller. The GitHub workflow packages the version that was incremented when its release tag was created.
+## Local ZIP packaging
+
+Run `npm run check` first, then use `npm run release:package -- patch` or `npm run release:package -- minor`. Every local packaging run increments the root version and lockfile before building, including test packages and repackaging the same source. The command keeps existing ZIPs and restores version metadata if packaging fails. Commit the new root version files after a successful build. Retry an upload with the same ZIP. The GitHub workflow packages the version incremented by its release tag.
 
 Sources: [GitHub release asset links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases), [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create), [GitHub token permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions), and [Foundry module manifests](https://foundryvtt.com/article/module-development/).
 
