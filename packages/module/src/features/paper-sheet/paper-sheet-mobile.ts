@@ -53,13 +53,14 @@ export function attachCompactPaperWindow(
     app: ApplicationV2,
 ): (() => void) | undefined {
     const view = app.element.ownerDocument.defaultView;
-    if (!view || !isCompactPaperViewport(view)) return;
+    if (!view) return;
+    const viewport = view.matchMedia(compactViewport);
     const controller = new AbortController();
     const { signal } = controller;
     view.addEventListener(
         'resize',
         () => {
-            if (!app.rendered || app.minimized) return;
+            if (!viewport.matches || !app.rendered || app.minimized) return;
             const { left, top, width, height } =
                 app.element.getBoundingClientRect();
             const position = fitPaperWindow(view.innerWidth, view.innerHeight, {
@@ -94,7 +95,12 @@ export function attachCompactPaperWindow(
         handle.addEventListener(
             'pointerdown',
             (event) => {
-                if (event.pointerType === 'mouse' || !event.isPrimary) return;
+                if (
+                    !viewport.matches ||
+                    event.pointerType === 'mouse' ||
+                    !event.isPrimary
+                )
+                    return;
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 activeDrag?.abort();

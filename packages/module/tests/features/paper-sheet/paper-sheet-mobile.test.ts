@@ -69,11 +69,12 @@ describe('Paper viewport sizing', () => {
         });
     });
 
-    it('resizes with one finger and releases the gesture listeners when the sheet closes', () => {
+    it('resizes with one finger after entering a compact viewport and releases listeners on close', () => {
+        const viewport = { matches: false };
         const view = Object.assign(new EventTarget(), {
             innerWidth: 390,
             innerHeight: 844,
-            matchMedia: () => ({ matches: true }),
+            matchMedia: () => viewport,
         });
         const handle = Object.assign(new EventTarget(), {
             nodeType: 1,
@@ -82,6 +83,7 @@ describe('Paper viewport sizing', () => {
         });
         const setPosition = vi.fn();
         const app = {
+            rendered: true,
             element: {
                 ownerDocument: { defaultView: view },
                 getBoundingClientRect: () => ({
@@ -107,6 +109,9 @@ describe('Paper viewport sizing', () => {
             );
         };
         pointer('pointerdown', 380, 830);
+        expect(handle.setPointerCapture).not.toHaveBeenCalled();
+        viewport.matches = true;
+        pointer('pointerdown', 380, 830);
         pointer('pointermove', 310, 700);
         expect(handle.setPointerCapture).toHaveBeenCalledWith(3);
         expect(setPosition).toHaveBeenCalledExactlyOnceWith({
@@ -117,6 +122,8 @@ describe('Paper viewport sizing', () => {
         });
         release?.();
         pointer('pointermove', 315, 700);
+        view.innerWidth = 340;
+        view.dispatchEvent(new Event('resize'));
         expect(setPosition).toHaveBeenCalledTimes(1);
     });
 });
