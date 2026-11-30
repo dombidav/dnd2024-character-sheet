@@ -8,7 +8,7 @@ This wiki covers the Paper Character Sheet PoC, the template utilities, and the 
 | --- | --- |
 | Install, build, and run the module | [Getting started](getting-started.md) |
 | Run the Paper Character Sheet live checks | [PoC guide](paper-sheet-poc.md) |
-| Follow the manual scenarios for the new Paper workflows | [Test cases](test-cases.md) |
+| Run the full Paper Character Sheet manual regression suite | [Test cases](test-cases.md) |
 | Choose the correct workspace and design a feature | [Architecture](architecture.md) |
 | Understand initialization and the example feature scaffold | [Lifecycle and features](lifecycle-and-features.md) |
 | Write declarations and follow naming/import conventions | [Types and conventions](types-and-conventions.md) |
