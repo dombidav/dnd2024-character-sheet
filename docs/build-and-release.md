@@ -55,7 +55,7 @@ The [release script](../scripts/release/release.ts):
 6. Commits `package.json` and `package-lock.json`, then creates an annotated `v<version>` tag.
 7. Pushes the selected branch and optional release tag according to the root configuration, atomically when both are enabled.
 
-Pushing the release tag triggers the GitHub publishing workflow below. The local command does not upload GitHub release assets itself; it pushes only the selected Git refs. `release:package` remains a build/archive-only command unaffected by this configuration.
+Pushing the release tag triggers the GitHub publishing workflow below. The local release command pushes only the selected Git refs. `release:package` is unaffected by this configuration.
 
 ## Release configuration
 
@@ -163,7 +163,7 @@ For a specific older release, its uploaded manifest is available at `https://git
 
 If checks/build/package fail, fix the cause before creating a new version; inspect the failed Actions run. A transient failure may be retried with **Re-run failed jobs**. If asset upload fails, inspect any remaining draft before retrying: the workflow refuses to overwrite an existing release. Remove an unpublished incomplete draft deliberately before retrying the same tag. Published releases and their assets should remain unchanged; ship a new version for corrections.
 
-`npm run release:package` is a build/archive command only: it does not run checks itself or contact GitHub. For a local packaging smoke test, run checks first and set the GitHub variables to the intended repository and current root version's tag. Existing archives are never overwritten.
+For a local ZIP, run `npm run check` first, then use `npm run release:package -- patch` or `npm run release:package -- minor`. Every local packaging run increments the root version and lockfile before building. The command keeps existing ZIPs, restores version metadata if packaging fails, and leaves commits and tags to the caller. The GitHub workflow packages the version that was incremented when its release tag was created.
 
 Sources: [GitHub release asset links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases), [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create), [GitHub token permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions), and [Foundry module manifests](https://foundryvtt.com/article/module-development/).
 
