@@ -960,6 +960,36 @@
         min-block-size: 2.4rem;
     }
 }
+
+@media (max-width: 640px), (max-height: 480px), (pointer: coarse) {
+    .paper-character-sheet:not(.minimized, .minimizing) {
+        min-inline-size: min(256px, calc(100dvw - 8px));
+        max-inline-size: calc(100dvw - 8px);
+        min-block-size: min(260px, calc(100dvh - 8px));
+        max-block-size: calc(100dvh - 8px);
+    }
+
+    .paper-character-sheet .window-content {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .paper-character-sheet .paper-body {
+        flex: 0 0 auto;
+        overflow: visible;
+        padding-block-end: 2.75rem;
+    }
+
+    .paper-character-sheet .paper-touch-resize {
+        inline-size: 2.5rem;
+        block-size: 2.5rem;
+        inset-inline-end: 0;
+        inset-block-end: 0;
+        touch-action: none;
+        z-index: 1;
+    }
+}
+
 .paper-character-sheet .paper-storage-tabs,
 .paper-character-sheet .paper-storage-locations {
     display: flex;

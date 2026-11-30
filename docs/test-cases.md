@@ -163,6 +163,14 @@ Expected outcome: Native D&D restores the original actor data and token linkage.
 
 ## Permission and window checks for new routes
 
+### MOBILE-01 Swipe routing, portrait and touch resizing
+
+1. Enable Swipe 2.12.4 and leave its mobile sheets enabled in Swipe settings. In the full Foundry client on a phone, open an owned character from Swipe's character carousel and by double-tapping a linked token. Open the same actor from the Actors directory.
+2. With the phone held in portrait, check that the Paper window and its close button fit the viewport, and scroll far enough to reach the lower sections of the sheet. Drag the bottom corner to reduce both width and height, then enlarge it again.
+3. Rotate to a short landscape viewport and back. Try resizing again and confirm that the edges remain reachable. Close the sheet and repeat the steps. Verify that Swipe's other controls are still available.
+
+Expected outcome: All three opening paths use the Paper default. The window uses the actual viewport and its content reflows as the window is resized. Scrolling and opening dialogs still work on a resized window. The test applies to the full Foundry client because Swipe's standalone page does not load Foundry modules.
+
 ### ACCESS-01 Owner, Observer and detached window
 
 1. Reopen each new mutation entry point as Observer, then as a user with limited access. Check that no mutation is offered and only permitted information is visible.

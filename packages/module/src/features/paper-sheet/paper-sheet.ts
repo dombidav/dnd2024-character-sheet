@@ -18,6 +18,11 @@ import {
 } from './paper-sheet-actions.ts';
 import { getInventoryChest, subscribeToChest } from './paper-sheet-chest.ts';
 import {
+    attachCompactPaperWindow,
+    fitPaperWindow,
+    isCompactPaperViewport,
+} from './paper-sheet-mobile.ts';
+import {
     carriedGear,
     getInventoryItem,
     isInventoryItem,
@@ -79,7 +84,8 @@ export function registerPaperSheet(): void {
         ActorSheetV2<PaperActor>,
     ) {
         static override DEFAULT_OPTIONS = {
-            classes: ['paper-character-sheet'],
+            // Swipe treats windows with a mobile-* class as responsive and keeps their rendered size.
+            classes: ['paper-character-sheet', 'mobile-paper-window'],
             window: { resizable: true },
             position: { width: 1300, height: 760 },
             viewPermission: CONST.DOCUMENT_OWNERSHIP_LEVELS.LIMITED,
@@ -114,6 +120,7 @@ export function registerPaperSheet(): void {
         #showContainers = false;
         #storageId = carriedGear.id;
         #unsubscribeChest?: () => void;
+        #releaseCompactWindow?: () => void;
         #pendingUses = new Set<string>();
         #pendingItemUpdates = new Set<string>();
         #search = {
@@ -155,6 +162,19 @@ export function registerPaperSheet(): void {
             // The installed type declarations omit the public v14 renderChild API.
             if (hasChildRenderer(this)) return this.renderChild(app, options);
             return app.render({ force: true, ...options });
+        }
+
+        protected override async _preFirstRender(
+            context: Record<string, unknown>,
+            options: HandlebarsRenderOptions,
+        ): Promise<void> {
+            await super._preFirstRender(context, options);
+            if (isCompactPaperViewport(window)) {
+                options.position = {
+                    ...options.position,
+                    ...fitPaperWindow(window.innerWidth, window.innerHeight),
+                };
+            }
         }
 
         protected override async _preparePartContext(
@@ -257,6 +277,7 @@ export function registerPaperSheet(): void {
             options: HandlebarsRenderOptions,
         ): Promise<void> {
             await super._onFirstRender(context, options);
+            this.#releaseCompactWindow = attachCompactPaperWindow(this);
             const body = this.parts.body;
             if (body) this.#inputs.restoreBody(body);
         }
@@ -268,6 +289,8 @@ export function registerPaperSheet(): void {
             if (body) this.#inputs.rememberBody(body);
             this.#unsubscribeChest?.();
             this.#unsubscribeChest = undefined;
+            this.#releaseCompactWindow?.();
+            this.#releaseCompactWindow = undefined;
             await super._preClose(options);
         }
 

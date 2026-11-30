@@ -22,7 +22,7 @@ PoC 1.1 adds direct spell preparation, compendium and original item acquisition,
 
 ## Install and test
 
-Build with `npm run build`. Install the contents of `dist/module` into `Data/modules/paper-character-sheet` on a Foundry host. Confirm that `module.json` sits at that path's root. Enable the module in a test world, then select **Paper Character Sheet** on the designated test actor. The registration leaves Foundry's default sheet selection in place.
+Build with `npm run build`. Install the contents of `dist/module` into `Data/modules/paper-character-sheet` on a Foundry host. Confirm that `module.json` sits at that path's root. Enable the module in a test world. Paper registers as the default for character actors. An existing explicit world default can be changed through **Sheet Configuration**.
 
 | Test | Expected result |
 | --- | --- |
@@ -33,7 +33,7 @@ Build with `npm run build`. Install the contents of `dist/module` into `Data/mod
 | Test Use and Chat on a weapon, a leveled spell and a limited-use feature | Use follows the native activity and resource dialogs, including activity selection. Chat produces one card and leaves slots, charges, quantity and effects unchanged. |
 | Use Pop-out and reattach | Tabs, editing, native item sheets, use and roll dialogs, styling, and document updates work in the correct window. |
 | Use an owner, observer, and limited user | Owners can edit and roll. Observers can read statistics. Limited users see identity only. |
-| Open via Swipe on a touch device with its own sheet disabled | The test character's selected sheet opens and touch gestures continue to work. Record the exact Swipe settings and browser version. |
+| Open via Swipe in the full Foundry client on a touch device | Swipe uses the Foundry character sheet. Check portrait layout and touch resizing using [MOBILE-01](test-cases.md#mobile-01-swipe-routing-portrait-and-touch-resizing). |
 | Configure a linked test token to track HP and try AC as the second tracked attribute | Record what the native bars and HUD actually display and who can see each value. Visible on-token AC remains a PoC follow-up if native configuration only exposes it in the HUD. |
 
 The module uses ordinary document updates and the sheet render lifecycle. It relies on native data preparation and Activity handling. Paper renders the current view and keeps section and scroll state for the lifetime of the sheet instance. Future work includes persistent Paper window preferences and large-list profiling.
