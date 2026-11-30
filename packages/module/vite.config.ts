@@ -8,18 +8,21 @@ export default defineConfig({
     plugins: [
         {
             name: 'module-manifest',
-            generateBundle() {
+            generateBundle(_, bundle) {
+                const entry = Object.values(bundle).find(
+                    (output) => output.type === 'chunk' && output.isEntry,
+                );
+                if (!entry)
+                    this.error('Missing the Foundry module entry point.');
+                const manifest = createManifest(rootPackage.version, {
+                    manifest: process.env.FOUNDRY_MANIFEST_URL,
+                    download: process.env.FOUNDRY_DOWNLOAD_URL,
+                });
+                manifest.esmodules = [entry.fileName];
                 this.emitFile({
                     type: 'asset',
                     fileName: 'module.json',
-                    source: `${JSON.stringify(
-                        createManifest(rootPackage.version, {
-                            manifest: process.env.FOUNDRY_MANIFEST_URL,
-                            download: process.env.FOUNDRY_DOWNLOAD_URL,
-                        }),
-                        null,
-                        2,
-                    )}\n`,
+                    source: `${JSON.stringify(manifest, null, 2)}\n`,
                 });
             },
         },
@@ -35,7 +38,7 @@ export default defineConfig({
             input: fileURLToPath(new URL('./src/main.ts', import.meta.url)),
             output: {
                 format: 'es',
-                entryFileNames: 'scripts/main.js',
+                entryFileNames: 'scripts/main-[hash].js',
                 chunkFileNames: 'scripts/[name]-[hash].js',
             },
         },

@@ -53,6 +53,27 @@ describe('module archive', () => {
         expect(await readFile(destination, 'utf8')).toBe('existing archive');
     });
 
+    it('packages the content-hashed script declared in module.json', async () => {
+        const manifest = createManifest('1.2.3');
+        manifest.esmodules = ['scripts/main-newHash.js'];
+        await writeFile(
+            join(directory, 'module.json'),
+            JSON.stringify(manifest),
+        );
+        await expect(createArchive(directory, destination)).rejects.toThrow(
+            'declared script entry point',
+        );
+        await writeFile(
+            join(directory, manifest.esmodules[0]!),
+            'console.log("hashed entry");',
+        );
+        await verifyManifest(directory, '1.2.3');
+        await createArchive(directory, destination);
+        expect(
+            unzipSync(await readFile(destination))[manifest.esmodules[0]!],
+        ).toBeDefined();
+    });
+
     it.each([
         'source.ts',
         'main.test.js',

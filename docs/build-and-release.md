@@ -14,7 +14,7 @@ npm run build
 ```text
 dist/module/
 ├── module.json
-└── scripts/main.js
+└── scripts/main-<hash>.js
 ```
 
 Shared workspaces export TypeScript source, allowing Vite to remove unused functions and type-only imports. The current module consumes Foundry settings helpers, while D&D utilities and Lodash remain unused. `MODULE_ID` comes from the source manifest's named ID export; its bundle regression test checks that unrelated manifest metadata is excluded.
@@ -90,7 +90,7 @@ Replace main/upstream with the actual branch/remote names. The destination branc
 
 ## Archive contract
 
-The artifact is `releases/<module-id>-<version>.zip`. Its root contains `module.json`, `scripts/main.js`, and any distributable static assets. There is no enclosing module directory inside the ZIP.
+The artifact is `releases/<module-id>-<version>.zip`. Its root contains `module.json`, the content-hashed entry point declared in the manifest, and the distributable static assets. There is no enclosing module directory inside the ZIP.
 
 Archive creation rejects symbolic links, hidden/development files, source TypeScript, tests, source maps, dependency directories, and tool configuration. It requires the manifest and entry point, refuses to overwrite an existing archive, and removes an incomplete archive if writing fails. ZIPs are ignored by Git; `releases/.gitkeep` keeps the directory tracked.
 

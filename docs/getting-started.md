@@ -21,7 +21,7 @@ Use `npm ci` for a clean installation from the committed lockfile. Use npm for w
 ```text
 dist/module/
 ├── module.json
-└── scripts/main.js
+└── scripts/main-<hash>.js
 ```
 
 ## Configure your module
@@ -42,7 +42,7 @@ This example only constructs the facade. Its explicit registration and initial c
 
 ## Install into Foundry
 
-Copy the **contents** of `dist/module` into `<Foundry user data>/Data/modules/<module-id>`. The resulting layout must contain `Data/modules/<module-id>/module.json`, with `scripts/main.js` below it. Restart Foundry as needed, open a D&D 5e world, and enable the module under Manage Modules.
+Copy the **contents** of `dist/module` into `<Foundry user data>/Data/modules/<module-id>`. Keep `module.json` at the module root and the entry point at the path declared by the manifest. Restart Foundry as needed, open a D&D 5e world, and enable the module under Manage Modules.
 
 Choose **Paper Character Sheet** from the sheet configuration of a character actor. The visible module settings are listed below.
 

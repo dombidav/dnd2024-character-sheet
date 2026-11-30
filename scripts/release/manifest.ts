@@ -60,6 +60,7 @@ export async function verifyManifest(directory: string, version: string) {
     const manifest: unknown = JSON.parse(
         await readFile(resolve(directory, 'module.json'), 'utf8'),
     );
+    const entry = getBuiltEntryPoint(manifest);
     if (
         !manifest ||
         typeof manifest !== 'object' ||
@@ -67,14 +68,24 @@ export async function verifyManifest(directory: string, version: string) {
         manifest.version !== version ||
         !('id' in manifest) ||
         manifest.id !== sourceManifest.id ||
-        !('esmodules' in manifest) ||
-        !Array.isArray(manifest.esmodules) ||
-        manifest.esmodules.length !== 1 ||
-        manifest.esmodules[0] !== 'scripts/main.js'
+        !entry
     ) {
         throw new Error(
             'Built module manifest does not match the release version, ID, or entry point.',
         );
     }
-    await readFile(resolve(directory, 'scripts/main.js'));
+    await readFile(resolve(directory, entry));
+}
+
+export function getBuiltEntryPoint(manifest: unknown): string | undefined {
+    if (!manifest || typeof manifest !== 'object' || !('esmodules' in manifest))
+        return;
+    const { esmodules } = manifest;
+    if (!Array.isArray(esmodules) || esmodules.length !== 1) return;
+    const [path]: unknown[] = esmodules;
+    if (
+        typeof path === 'string' &&
+        /^scripts\/main(?:-[a-zA-Z0-9_-]+)?\.js$/.test(path)
+    )
+        return path;
 }

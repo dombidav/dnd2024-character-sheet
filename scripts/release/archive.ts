@@ -1,6 +1,7 @@
 import { open, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
+import { getBuiltEntryPoint } from './manifest.ts';
 
 export async function createArchive(directory: string, destination: string) {
     const files: Record<string, Uint8Array> = {};
@@ -27,9 +28,13 @@ export async function createArchive(directory: string, destination: string) {
         }
     }
     await collect();
-    if (!files['module.json'] || !files['scripts/main.js']) {
+    const manifest = files['module.json'];
+    const entry =
+        manifest &&
+        getBuiltEntryPoint(JSON.parse(new TextDecoder().decode(manifest)));
+    if (!entry || !files[entry]) {
         throw new Error(
-            'Module build is missing module.json or scripts/main.js.',
+            'Module build is missing module.json or its declared script entry point.',
         );
     }
     const archive = zipSync(files, { level: 6 });
