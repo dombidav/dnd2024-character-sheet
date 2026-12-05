@@ -30,6 +30,8 @@ export async function commitShipChange(
 ): Promise<void> {
     if (!actor.isOwner)
         throw new Error('You no longer have permission to change this ship.');
+    if (change.isGmOnly && !game.user.isGM)
+        throw new Error('Only a GM can make this change.');
     const current = getShipState(actor);
     const log: unknown = actor.getFlag(MODULE_ID, 'log');
     if (log && typeof log === 'object' && Object.hasOwn(log, id)) return;

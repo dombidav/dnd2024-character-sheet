@@ -5,13 +5,16 @@ Ship Manifest adds a **Ship** Actor type (`ship-vehicle-sheet.ship`) to Foundry 
 ## Use the sheet
 
 - **Overview** shows components, station readiness, load, and the five latest events. In Edit, configure the ship name, class, captain, capacity in kg, crew quality, dimensions in feet, and components. Enter current HP directly, or use `+5` to repair and `-5` to apply damage. Enter or leaving the field saves. Escape cancels the edit.
-- **Crew** tracks a shared sailor headcount, officer and specialist roles, and stations. Choose a world Actor from the Linked Actor list. Assign sailors to stations during play. Load includes 100 kg per sailor, including those incapacitated, and 150 kg per officer or specialist.
-- **Cargo & Passengers** accepts manifest entries and passenger groups, with load preview for changes. The additional mass of installed components counts once. The limit for adding weight is 150% of the configured capacity.
+- **Crew** tracks a shared sailor headcount, officer and specialist roles, and stations. A GM can add officers and specialists and choose a world Actor from the Linked Actor list. Assign sailors to stations during play. Load includes 100 kg per sailor, including those incapacitated, and 150 kg per officer or specialist.
+- **Cargo & Passengers** accepts manifest entries and passenger groups with a load preview. The stacked bar shows goods, people and gear, mounted components, rations, and floodwater. The bar marks capacity when overloaded. In Ship details a GM can record flooding at 1,000 kg per level. The limit for adding ordinary cargo is 150% of capacity.
+- **Rations** tracks food batches by portions, mass, expiry, and recorded cost. Older Food cargo contributes to ration weight and can be converted into a batch without counting its mass twice. Expired food stays aboard until removed. The forecast accounts for expiry and applies pending meals before forecasting.
 - **Log** shows public notes and changes made from the sheet. It supports text, category, author and date filters. When two simultaneous saves used the same saved starting value, the Log marks their entries for review. Review current quantities before recording a correction.
 
 The sheet opens in Play. An Actor Owner can switch to Edit. Observers can read it. Use a linked token to open the shared Actor from a scene. An unlinked token opens a read-only copy. When the module is disabled in a world, Foundry hides its custom Actor type until it is enabled again.
 
 Click the ship portrait to change the Actor portrait or prototype token image. The prototype image is used when placing new tokens.
+
+The first food batch starts ration tracking on the current Foundry world day. A GM can also start tracking with an empty stock. Advance the shared clock through the world calendar. The GM can then preview and settle completed days in Rations using the current headcount. Settlement serves edible batches in expiry order and saves stock, the settled day, and the log together. Each person aboard needs one portion per day. Rewinding the world clock preserves the last settled day.
 
 The MVP uses absolute cargo records and confirmations. Automatic transfer between documents, combat consumption, private notes and undo are later work. The native D&D damage, initiative and Activity integrations require separate validation for Ship Actors.
 

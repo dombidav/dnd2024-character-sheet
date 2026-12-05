@@ -1,7 +1,16 @@
-import { type ApplicationRenderContext } from '@client/applications/_types.mjs';
+import {
+    type ApplicationClosingOptions,
+    type ApplicationRenderContext,
+} from '@client/applications/_types.mjs';
 import { type HandlebarsRenderOptions } from '@client/applications/api/handlebars-application.mjs';
 import { type FilePickerConfiguration } from '@client/applications/apps/file-picker.mjs';
 import { MODULE_ID } from '../../module-id.ts';
+import {
+    addShipFood,
+    adjustShipFood,
+    settleShipRations,
+} from '../rations/rations-editor.ts';
+import { getRationDay, getRationsContext } from '../rations/rations-state.ts';
 import { commitShipChange, readReceipts } from './ship-commit.ts';
 import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
@@ -19,6 +28,7 @@ import {
     crewTotals,
     formatDate,
     formatKg,
+    loadBreakdown,
     loadTotals,
     logPage,
     resolveShipHp,
@@ -34,6 +44,7 @@ const views = [
     { key: 'overview', label: 'Overview' },
     { key: 'crew', label: 'Crew' },
     { key: 'cargo', label: 'Cargo & Passengers' },
+    { key: 'rations', label: 'Rations' },
     { key: 'log', label: 'Log' },
 ] as const;
 const shipRenderSummary = Symbol('ship render summary');
@@ -41,6 +52,7 @@ const scopes = [
     { value: 'ship', label: 'Ship' },
     { value: 'crew', label: 'Crew' },
     { value: 'cargo', label: 'Cargo & Passengers' },
+    { value: 'rations', label: 'Rations' },
     { value: 'note', label: 'Note' },
 ] as const;
 const collator = new Intl.Collator(undefined, {
@@ -53,9 +65,6 @@ function getLoadContext(ship: ShipState) {
     return {
         ...load,
         totalKg: formatKg(load.total),
-        cargoKg: formatKg(load.goods),
-        peopleKg: formatKg(load.people),
-        mountedKg: formatKg(load.mounted),
         capacity: ship.capacityKg ? formatKg(ship.capacityKg) : '—',
     };
 }
@@ -98,6 +107,8 @@ export function registerShipSheet(): void {
                 shipFilter: ShipManifestSheet.#filter,
                 shipClear: ShipManifestSheet.#clear,
                 shipPage: ShipManifestSheet.#page,
+                shipRations: ShipManifestSheet.#rations,
+                shipForecast: ShipManifestSheet.#forecast,
             },
         };
 
@@ -115,9 +126,12 @@ export function registerShipSheet(): void {
         #cargoFilter = { text: '', category: '' };
         #logFilter = { text: '', scope: '', user: '', since: '', until: '' };
         #logPageIndex = 0;
+        #forecastDays = 5;
+        #rationViewDay: number | undefined;
+        #worldTimeHook: number | undefined;
 
         override get title(): string {
-            return 'Ship Manifest';
+            return '';
         }
 
         protected override async _preparePartContext(
@@ -189,6 +203,7 @@ export function registerShipSheet(): void {
                     ...common,
                     crew,
                     isCrew: true,
+                    canAddPerson: canEditShip && game.user.isGM,
                     sailors: ship.sailors,
                     officers: ship.officers.map((row) => {
                         const actor = row.actorId
@@ -218,10 +233,14 @@ export function registerShipSheet(): void {
                                 row.name.toLowerCase().includes(needle)),
                     )
                     .sort((a, b) => collator.compare(a.name, b.name));
+                const load =
+                    shared[shipRenderSummary]?.load ?? getLoadContext(ship);
                 return {
                     ...common,
-                    load:
-                        shared[shipRenderSummary]?.load ?? getLoadContext(ship),
+                    load,
+                    breakdown: loadBreakdown(load, ship.capacityKg),
+                    hasLoadBar: ship.capacityKg > 0,
+                    hasSinkingFlood: ship.floodingLevel > 4,
                     isCargo: true,
                     cargoFilter: this.#cargoFilter,
                     categories: CARGO_CATEGORIES.map((value) => ({
@@ -231,8 +250,40 @@ export function registerShipSheet(): void {
                     cargo: cargo.map((row) => ({
                         ...row,
                         totalKg: formatKg(row.quantity * row.kgPerUnit),
+                        isFoodCargo: row.category === 'Food',
                     })),
                     passengers: ship.passengers,
+                };
+            }
+            if (this.#view === 'rations') {
+                const day = getRationDay();
+                this.#rationViewDay = day;
+                const load =
+                    shared[shipRenderSummary]?.load ?? getLoadContext(ship);
+                const rations = getRationsContext(
+                    ship.rations,
+                    day,
+                    ship.rationSettledDay,
+                    load.aboard,
+                    this.#forecastDays,
+                );
+                return {
+                    ...common,
+                    isRations: true,
+                    canSettleRations: canEditShip && game.user.isGM,
+                    load,
+                    foodKg: formatKg(load.rations),
+                    hasLegacyFood: ship.cargo.some(
+                        (row) => row.category === 'Food',
+                    ),
+                    rations: {
+                        ...rations,
+                        entries: rations.entries.map((batch) => ({
+                            ...batch,
+                            weight: formatKg(batch.kg),
+                            unitWeight: formatKg(batch.kgPerPortion),
+                        })),
+                    },
                 };
             }
             const filter = this.#logFilter;
@@ -265,6 +316,29 @@ export function registerShipSheet(): void {
                 'ship-manifest-dark',
                 this.#darkTheme,
             );
+            if (this.#view === 'rations') {
+                this.#worldTimeHook ??= Hooks.on(
+                    'updateWorldTime',
+                    (worldTime) => {
+                        if (
+                            this.rendered &&
+                            getRationDay(worldTime) !== this.#rationViewDay
+                        )
+                            void this.#renderParts(['body']);
+                    },
+                );
+            } else this.#stopRationUpdates();
+        }
+
+        protected override _onClose(options: ApplicationClosingOptions): void {
+            this.#stopRationUpdates();
+            super._onClose(options);
+        }
+
+        #stopRationUpdates(): void {
+            if (this.#worldTimeHook === undefined) return;
+            Hooks.off('updateWorldTime', this.#worldTimeHook);
+            this.#worldTimeHook = undefined;
         }
 
         protected override _attachPartListeners(
@@ -413,6 +487,7 @@ export function registerShipSheet(): void {
             if (kind === 'sailors')
                 return this.#save(() => editShipSailors(this.actor, this));
             if (!isShipSection(section)) return;
+            if (section === 'officers' && !row && !game.user.isGM) return;
             if (
                 !this.#isEditing &&
                 (section === 'components' || (section === 'stations' && !row))
@@ -421,6 +496,32 @@ export function registerShipSheet(): void {
             return this.#save(() =>
                 editShipRow(this.actor, this, section, row, this.#isEditing),
             );
+        }
+
+        static #rations(
+            this: ShipManifestSheet,
+            _event: Event,
+            target: HTMLElement,
+        ) {
+            const { kind, row } = target.dataset;
+            if (kind === 'add' || (kind === 'convert' && row))
+                return this.#save(() => addShipFood(this.actor, this, row));
+            if (kind === 'adjust' && row)
+                return this.#save(() => adjustShipFood(this.actor, this, row));
+            if (kind === 'settle' && game.user.isGM)
+                return this.#save(() => settleShipRations(this.actor, this));
+        }
+
+        static #forecast(this: ShipManifestSheet) {
+            const input = this.element.querySelector<HTMLInputElement>(
+                '[name="forecast-days"]',
+            );
+            if (!input?.reportValidity()) return;
+            const days = input.valueAsNumber;
+            if (Number.isInteger(days) && days >= 1 && days <= 3650) {
+                this.#forecastDays = days;
+                return this.#renderParts(['body']);
+            }
         }
 
         static async #chooseImage(this: ShipManifestSheet) {

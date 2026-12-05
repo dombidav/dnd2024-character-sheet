@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     crewTotals,
+    loadBreakdown,
     loadTotals,
     logPage,
     resolveShipHp,
@@ -25,6 +26,7 @@ function shipFixture(): ShipState {
         heightFt: 15,
         capacityKg: 4_000,
         baseQuality: 3,
+        floodingLevel: 0,
         components: [
             {
                 id: 'hull',
@@ -77,7 +79,9 @@ function shipFixture(): ShipState {
                 destination: 'Port',
             },
         ],
-        revisions: { ship: '', crew: '', cargo: '', note: '' },
+        rations: [],
+        rationSettledDay: null,
+        revisions: { ship: '', crew: '', cargo: '', rations: '', note: '' },
         recent: [],
     };
 }
@@ -96,8 +100,36 @@ describe('ship manifest totals', () => {
             aboard: 26,
             people: 2650,
             mounted: 150,
-            goods: 200,
+            goods: 0,
+            rations: 200,
         });
+    });
+
+    it('counts tracked rations, legacy food and floodwater exactly once and marks the capacity on an overloaded bar', () => {
+        const ship = shipFixture();
+        ship.floodingLevel = 2;
+        ship.cargo.push({ ...ship.cargo[0]!, id: 'goods', category: 'Goods' });
+        ship.rations.push({
+            id: 'stock',
+            name: 'Biscuits',
+            portions: 10,
+            kgPerPortion: 0.9,
+            stockedDay: 1,
+            expiresDay: null,
+            costGp: 0,
+        });
+        const load = loadTotals(ship);
+        expect(load).toMatchObject({
+            goods: 200,
+            rations: 209,
+            flooding: 2000,
+            total: 5209,
+        });
+        const breakdown = loadBreakdown(load, ship.capacityKg);
+        expect(breakdown.capacityMark).toBeCloseTo((4000 / 5209) * 100);
+        expect(
+            breakdown.categories.reduce((sum, { width }) => sum + width, 0),
+        ).toBeCloseTo(100);
     });
 
     it('distinguishes just-enough, understaffed and globally overassigned stations', () => {

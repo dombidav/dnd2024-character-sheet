@@ -3,6 +3,7 @@ import { getShipState, MAX_BASE_CREW_QUALITY } from './ship-model.ts';
 import {
     CARGO_CATEGORIES,
     formatKg,
+    loadScopes,
     loadTotals,
     validateAssignments,
     validateLoad,
@@ -27,7 +28,7 @@ export function isShipSection(value: string | undefined): value is ShipSection {
     );
 }
 
-function text(value: FormData, key: string, isRequired = false): string {
+export function text(value: FormData, key: string, isRequired = false): string {
     const raw = value.get(key);
     const result = typeof raw === 'string' ? raw.trim() : '';
     if (result.length > 500 || (isRequired && !result))
@@ -48,7 +49,7 @@ function number(value: FormData, field: EditorField): number {
     return result;
 }
 
-function field(
+export function field(
     name: string,
     label: string,
     value: string | number,
@@ -57,7 +58,7 @@ function field(
     return { name, label, value, ...options };
 }
 
-function integer(
+export function integer(
     name: string,
     label: string,
     value: number,
@@ -72,11 +73,15 @@ function integer(
     });
 }
 
-function decimal(name: string, label: string, value: number): EditorField {
+export function decimal(
+    name: string,
+    label: string,
+    value: number,
+): EditorField {
     return field(name, label, value, { kind: 'decimal', isRequired: true });
 }
 
-async function ask(
+export async function ask(
     host: ShipApplication,
     title: string,
     fields: readonly EditorField[],
@@ -160,7 +165,7 @@ function changedFields(fields: readonly EditorField[], data: FormData): string {
         .join(' · ');
 }
 
-function quantityAt(
+export function quantityAt(
     data: FormData,
     fields: readonly EditorField[],
     key: string,
@@ -179,9 +184,8 @@ function applyRow<T extends { id: string }>(rows: readonly T[], next: T): T[] {
 }
 
 const crewScopes = ['crew'] as const;
-const loadScopes = ['ship', 'crew', 'cargo'] as const;
 
-function snapshotShip(actor: foundry.documents.Actor): ShipState {
+export function snapshotShip(actor: foundry.documents.Actor): ShipState {
     const {
         kind,
         captain,
@@ -190,12 +194,15 @@ function snapshotShip(actor: foundry.documents.Actor): ShipState {
         heightFt,
         capacityKg,
         baseQuality,
+        floodingLevel,
         components,
         sailors,
         officers,
         stations,
         cargo,
         passengers,
+        rations,
+        rationSettledDay,
         revisions,
         recent,
     } = getShipState(actor);
@@ -207,12 +214,15 @@ function snapshotShip(actor: foundry.documents.Actor): ShipState {
         heightFt,
         capacityKg,
         baseQuality,
+        floodingLevel,
         components,
         sailors,
         officers,
         stations,
         cargo,
         passengers,
+        rations,
+        rationSettledDay,
         revisions,
         recent,
     };
@@ -223,6 +233,7 @@ export async function editShipDetails(
     host: ShipApplication,
 ): Promise<ShipChange | null> {
     const ship = snapshotShip(actor);
+    const isGm = game.user.isGM;
     const fields = [
         field('name', 'Ship name', actor.name ?? '', { isRequired: true }),
         field('kind', 'Ship class', ship.kind, { isRequired: true }),
@@ -238,6 +249,15 @@ export async function editShipDetails(
             -MAX_BASE_CREW_QUALITY,
             MAX_BASE_CREW_QUALITY,
         ),
+        ...(isGm
+            ? [
+                  integer(
+                      'floodingLevel',
+                      'Flooding level (1,000 kg per level)',
+                      ship.floodingLevel,
+                  ),
+              ]
+            : []),
     ];
     const data = await ask(host, 'Ship details', fields);
     if (!data) return null;
@@ -251,6 +271,7 @@ export async function editShipDetails(
         watched: ['ship'],
         summary: 'Ship details updated',
         detail,
+        isGmOnly: changed.some((spec) => spec.name === 'floodingLevel'),
         update: Object.fromEntries(
             changed.map((spec) => [
                 spec.name === 'name' ? 'name' : `system.${spec.name}`,
@@ -262,7 +283,7 @@ export async function editShipDetails(
     };
 }
 
-async function confirmLoadChange(
+export async function confirmLoadChange(
     host: ShipApplication,
     ship: ShipState,
     result: ShipState,
@@ -352,6 +373,8 @@ export async function editShipRow(
     isEditing: boolean,
 ): Promise<ShipChange | null> {
     const ship = snapshotShip(actor);
+    const isAddingOfficer = section === 'officers' && !rowId;
+    if (isAddingOfficer && !game.user.isGM) return null;
     const id = rowId ?? foundry.utils.randomID();
     if (rowId && !ship[section].some((row) => row.id === rowId))
         throw new Error('This row is no longer available.');
@@ -519,7 +542,9 @@ export async function editShipRow(
                 field('name', 'Item', row?.name ?? '', { isRequired: true }),
                 field('category', 'Category', row?.category ?? 'Goods', {
                     kind: 'select',
-                    choices: CARGO_CATEGORIES.map((value) => ({
+                    choices: CARGO_CATEGORIES.filter(
+                        (value) => value !== 'Food' || row?.category === 'Food',
+                    ).map((value) => ({
                         value,
                         label: value,
                     })),
@@ -535,7 +560,10 @@ export async function editShipRow(
             if (!data) return null;
             name = text(data, 'name', true);
             const category = text(data, 'category', true);
-            if (!CARGO_CATEGORIES.includes(category))
+            if (
+                !CARGO_CATEGORIES.includes(category) ||
+                (category === 'Food' && row?.category !== 'Food')
+            )
                 throw new Error('Choose a cargo category.');
             result = {
                 ...ship,
@@ -592,6 +620,7 @@ export async function editShipRow(
     return {
         scope,
         watched,
+        isGmOnly: isAddingOfficer,
         summary: `${rowId ? 'Updated' : 'Added'} ${name}`,
         detail: detail || title,
         update: { [`system.${section}`]: result[section] },

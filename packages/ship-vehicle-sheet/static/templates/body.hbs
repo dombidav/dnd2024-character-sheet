@@ -99,7 +99,7 @@
     </section>
     <section class="ship-panel">
         <div class="ship-heading"><h3>Officers & specialists</h3>
-            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="officers">Add person</button>{{/if}}
+            {{#if canAddPerson}}<button type="button" data-action="shipEdit" data-section="officers">Add person</button>{{/if}}
         </div>
         <ul class="ship-rows">
             {{#each officers}}
@@ -141,8 +141,21 @@
     <section class="ship-panel">
         <div class="ship-heading"><h3>Total load</h3><strong>{{load.loadLabel}}</strong></div>
         <p><strong>{{load.totalKg}}</strong> / {{load.capacity}} kg · {{load.aboard}} people aboard</p>
-        <p class="ship-muted">{{load.cargoKg}} kg goods · {{load.peopleKg}} kg people and gear · {{load.mountedKg}} kg mounted components</p>
+        {{#if hasLoadBar}}
+        <div class="ship-load-bar" aria-hidden="true">
+            {{#each breakdown.categories}}
+                {{#if width}}<span class="ship-load-{{key}}" style="width: {{width}}%"></span>{{/if}}
+            {{/each}}
+            {{#if breakdown.capacityMark}}<span class="ship-capacity-mark" style="left: {{breakdown.capacityMark}}%"></span>{{/if}}
+        </div>
+        {{/if}}
+        <dl class="ship-load-legend">
+            {{#each breakdown.categories}}
+            <div class="ship-load-{{key}}"><dt>{{label}}</dt><dd>{{kg}} kg</dd></div>
+            {{/each}}
+        </dl>
         <p class="{{#if load.isOverloaded}}ship-alert{{else}}ship-muted{{/if}}">{{load.status}}</p>
+        {{#if hasSinkingFlood}}<p class="ship-alert">Flooding exceeds the sinking threshold.</p>{{/if}}
     </section>
     <section class="ship-panel">
         <div class="ship-heading"><h3>Manifest</h3>
@@ -162,6 +175,7 @@
             <li>
                 <div><strong>{{name}}</strong><small>{{category}} · {{quantity}} {{unit}} · {{totalKg}} kg{{#if note}} · {{note}}{{/if}}</small></div>
                 <div class="ship-row-actions">
+                    {{#if @root.canEditShip}}{{#if isFoodCargo}}<button type="button" data-action="shipRations" data-kind="convert" data-row="{{id}}">Record as rations</button>{{/if}}{{/if}}
                     {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="cargo" data-row="{{id}}">Edit</button>{{/if}}
                     {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="cargo" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}
                 </div>
@@ -186,6 +200,67 @@
             </li>
             {{else}}
             <li class="ship-muted">No passengers aboard.</li>
+            {{/each}}
+        </ul>
+    </section>
+    {{/if}}
+
+    {{#if isRations}}
+    <h2>Rations</h2>
+    <div class="ship-columns">
+        <section class="ship-panel">
+            <h3>Supply</h3>
+            <dl class="ship-dimensions">
+                <div><dt>Edible</dt><dd>{{rations.edible}} portions</dd></div>
+                <div><dt>Expired</dt><dd>{{rations.expired}} portions</dd></div>
+                <div><dt>People aboard</dt><dd>{{load.aboard}}</dd></div>
+                <div><dt>Daily need</dt><dd>{{load.aboard}} portions</dd></div>
+                <div><dt>Stock coverage</dt><dd>{{rations.coverage}} full days</dd></div>
+                <div><dt>Food weight</dt><dd>{{foodKg}} kg</dd></div>
+            </dl>
+            <p class="ship-muted">Stock coverage uses today's edible portions.</p>
+            {{#if rations.isRewound}}
+            <p class="ship-alert">The world clock is before the last settled day.</p>
+            {{else if rations.pendingDays}}
+            <p>{{rations.pendingDays}} elapsed days to settle at the current headcount.</p>
+            {{#if canSettleRations}}<button type="button" data-action="shipRations" data-kind="settle">Preview settlement</button>{{/if}}
+            {{else}}
+                {{#if rations.hasStarted}}
+                <p class="ship-muted">Meals are settled through the start of the current world day.</p>
+                {{else}}
+                    {{#if canSettleRations}}<button type="button" data-action="shipRations" data-kind="settle">Start tracking today</button>{{/if}}
+                {{/if}}
+            {{/if}}
+        </section>
+        <section class="ship-panel">
+            <h3>Forecast</h3>
+            <div class="ship-filters">
+                <label>Days <input type="number" name="forecast-days" min="1" max="3650" step="1" value="{{rations.forecastDays}}" required></label>
+                <button type="button" data-action="shipForecast">Update forecast</button>
+            </div>
+            <p>{{rations.forecast.eaten}} of {{rations.forecast.needed}} portions available for the next {{rations.forecastDays}} days after settlement.</p>
+            {{#if rations.forecast.missing}}<p class="ship-alert">{{rations.forecast.missing}} portions short.</p>{{/if}}
+        </section>
+    </div>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Food stock</h3>
+            {{#if canEditShip}}<button type="button" data-action="shipRations" data-kind="add">Add food</button>{{/if}}
+        </div>
+        {{#if hasLegacyFood}}<p class="ship-muted">Food cargo contributes weight. Use “Record as rations” in Cargo &amp; Passengers to make those provisions available for meals.</p>{{/if}}
+        <ul class="ship-rows">
+            {{#each rations.entries}}
+            <li>
+                <div>
+                    <strong>{{name}}</strong>
+                    <small>{{portions}} portions · {{unitWeight}} kg each · {{weight}} kg total{{#if costGp}} · {{costGp}} gp recorded{{/if}}</small>
+                    {{#if isExpired}}<small class="ship-expired">Expired · still aboard</small>
+                    {{else if isFuture}}<small>Stocked after the current world day</small>
+                    {{else if daysLeft}}<small>⌛ ({{daysLeft}} {{#if (eq daysLeft 1)}}day{{else}}days{{/if}} left)</small>{{/if}}
+                </div>
+                {{#if @root.canEditShip}}<button type="button" data-action="shipRations" data-kind="adjust" data-row="{{id}}" aria-label="Adjust stock for {{name}}">Adjust stock…</button>{{/if}}
+            </li>
+            {{else}}
+            <li class="ship-muted">No food stock recorded.</li>
             {{/each}}
         </ul>
     </section>

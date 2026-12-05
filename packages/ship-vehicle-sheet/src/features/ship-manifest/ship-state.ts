@@ -19,6 +19,14 @@ const date = new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
 });
+export const loadScopes = ['ship', 'crew', 'cargo', 'rations'] as const;
+export const LOAD_CATEGORIES = [
+    { key: 'goods', label: 'Goods' },
+    { key: 'people', label: 'People and gear' },
+    { key: 'mounted', label: 'Mounted components' },
+    { key: 'rations', label: 'Rations' },
+    { key: 'flooding', label: 'Flooding' },
+] as const;
 
 export const shipHpDraft = /^[+-]?\d*$/;
 
@@ -57,10 +65,16 @@ export function crewTotals(ship: ShipState) {
 
 export function loadTotals(ship: ShipState) {
     let goods = 0;
+    let rations = 0;
     let people = ship.sailors.count * 100 + ship.officers.length * 150;
     let mounted = 0;
     let aboard = ship.sailors.count + ship.officers.length;
-    for (const row of ship.cargo) goods += row.quantity * row.kgPerUnit;
+    for (const row of ship.cargo) {
+        const kg = row.quantity * row.kgPerUnit;
+        if (row.category === 'Food') rations += kg;
+        else goods += kg;
+    }
+    for (const row of ship.rations) rations += row.portions * row.kgPerPortion;
     for (const row of ship.passengers) {
         people += row.kgTotal;
         aboard += row.count;
@@ -69,7 +83,8 @@ export function loadTotals(ship: ShipState) {
         if (row.id !== 'hull' && row.id !== 'sails' && row.id !== 'helm')
             mounted += row.kg;
     }
-    const total = goods + people + mounted;
+    const flooding = ship.floodingLevel * 1000;
+    const total = goods + people + mounted + rations + flooding;
     const ratio = ship.capacityKg > 0 ? total / ship.capacityKg : null;
     const loadLabel = ratio === null ? '—' : `${percent.format(ratio * 100)}%`;
     const status =
@@ -85,10 +100,28 @@ export function loadTotals(ship: ShipState) {
         goods,
         people,
         mounted,
+        rations,
+        flooding,
         aboard,
         loadLabel,
         status,
         isOverloaded: ratio !== null && ratio > 1,
+    };
+}
+
+export function loadBreakdown(
+    load: ReturnType<typeof loadTotals>,
+    capacity: number,
+) {
+    const scale = Math.max(load.total, capacity);
+    return {
+        categories: LOAD_CATEGORIES.map(({ key, label }) => ({
+            key,
+            label,
+            kg: formatKg(load[key]),
+            width: scale > 0 ? (load[key] / scale) * 100 : 0,
+        })),
+        capacityMark: load.isOverloaded ? (capacity / scale) * 100 : 0,
     };
 }
 

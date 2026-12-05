@@ -8,6 +8,12 @@
     --ship-strong: #fff8f1;
     --ship-warning: #fff0cf;
     --ship-warning-ink: #663613;
+    --ship-load-track: #eddfc9;
+    --ship-load-goods: #995423;
+    --ship-load-people: #305f91;
+    --ship-load-mounted: #625571;
+    --ship-load-rations: #216d48;
+    --ship-load-flooding: #a23854;
 }
 
 .ship-manifest.ship-manifest-dark {
@@ -20,6 +26,84 @@
     --ship-strong: #211820;
     --ship-warning: #47311f;
     --ship-warning-ink: #ffd39a;
+    --ship-load-track: #463944;
+    --ship-load-goods: #f0ad6b;
+    --ship-load-people: #8ebdf4;
+    --ship-load-mounted: #c9b8e4;
+    --ship-load-rations: #76d2a0;
+    --ship-load-flooding: #f593b3;
+}
+
+.ship-manifest .ship-load-goods {
+    --ship-load-color: var(--ship-load-goods);
+}
+.ship-manifest .ship-load-people {
+    --ship-load-color: var(--ship-load-people);
+}
+.ship-manifest .ship-load-mounted {
+    --ship-load-color: var(--ship-load-mounted);
+}
+.ship-manifest .ship-load-rations {
+    --ship-load-color: var(--ship-load-rations);
+}
+.ship-manifest .ship-load-flooding {
+    --ship-load-color: var(--ship-load-flooding);
+}
+
+.ship-manifest .ship-load-bar {
+    display: flex;
+    position: relative;
+    height: 0.9rem;
+    overflow: hidden;
+    border: 1px solid var(--ship-edge);
+    border-radius: 0.32rem;
+    background: var(--ship-load-track);
+}
+
+.ship-manifest .ship-load-bar > span {
+    background: var(--ship-load-color);
+    flex-shrink: 0;
+}
+
+.ship-manifest .ship-load-bar > .ship-capacity-mark {
+    position: absolute;
+    inset-block: 0;
+    width: 2px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #222;
+}
+
+.ship-manifest .ship-load-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    font-size: 0.82rem;
+}
+
+.ship-manifest .ship-load-legend > div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.27rem;
+}
+
+.ship-manifest .ship-load-legend dt::before {
+    display: inline-block;
+    content: '';
+    width: 0.64em;
+    height: 0.64em;
+    margin-inline-end: 0.3em;
+    border-radius: 0.12em;
+    background: var(--ship-load-color);
+}
+
+.ship-manifest .ship-load-legend dd {
+    margin: 0;
+    font-weight: 700;
+}
+
+.ship-manifest .ship-rows .ship-expired {
+    color: var(--ship-warning-ink);
+    font-weight: 700;
 }
 
 .ship-manifest .window-content {

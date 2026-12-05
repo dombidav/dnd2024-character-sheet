@@ -51,6 +51,13 @@ export function registerShipModel(): void {
             summary: text(),
             detail: text(),
         });
+    const optionalDay = () =>
+        new NumberField<number, number, true, true, true>({
+            required: true,
+            nullable: true,
+            initial: null,
+            integer: true,
+        });
 
     class ShipModel extends foundry.abstract.TypeDataModel<
         foundry.documents.Actor,
@@ -95,6 +102,7 @@ export function registerShipModel(): void {
                 -MAX_BASE_CREW_QUALITY,
                 MAX_BASE_CREW_QUALITY,
             ),
+            floodingLevel: quantity(0, true),
             components: new ArrayField(
                 new SchemaField({
                     id: text(),
@@ -195,10 +203,28 @@ export function registerShipModel(): void {
                     destination: text(),
                 }),
             ),
+            rations: new ArrayField(
+                new SchemaField({
+                    id: text(),
+                    name: text(),
+                    portions: quantity(1, true),
+                    kgPerPortion: quantity(0, false, 0, 1e18),
+                    stockedDay: quantity(
+                        0,
+                        true,
+                        -Number.MAX_SAFE_INTEGER,
+                        Number.MAX_SAFE_INTEGER,
+                    ),
+                    expiresDay: optionalDay(),
+                    costGp: quantity(),
+                }),
+            ),
+            rationSettledDay: optionalDay(),
             revisions: new SchemaField({
                 ship: text(),
                 crew: text(),
                 cargo: text(),
+                rations: text(),
                 note: text(),
             }),
             recent: new ArrayField(receipt()),

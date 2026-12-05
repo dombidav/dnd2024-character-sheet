@@ -1,5 +1,7 @@
-export type ShipView = 'overview' | 'crew' | 'cargo' | 'log';
-export type ShipScope = 'ship' | 'crew' | 'cargo' | 'note';
+import { type RationBatch } from '../rations/rations.types.js';
+
+export type ShipView = 'overview' | 'crew' | 'cargo' | 'rations' | 'log';
+export type ShipScope = 'ship' | 'crew' | 'cargo' | 'rations' | 'note';
 export type ShipSection =
     'components' | 'officers' | 'stations' | 'cargo' | 'passengers';
 
@@ -70,12 +72,15 @@ export interface ShipState {
     heightFt: number;
     capacityKg: number;
     baseQuality: number;
+    floodingLevel: number;
     components: ShipComponent[];
     sailors: SailorRoster;
     officers: ShipOfficer[];
     stations: ShipStation[];
     cargo: ShipCargo[];
     passengers: ShipPassengers[];
+    rations: RationBatch[];
+    rationSettledDay: number | null;
     revisions: Record<ShipScope, string>;
     recent: ShipReceipt[];
 }
@@ -86,6 +91,7 @@ export interface ShipChange {
     summary: string;
     detail: string;
     update: Record<string, unknown>;
+    isGmOnly?: boolean;
 }
 
 export interface FieldChoice {
