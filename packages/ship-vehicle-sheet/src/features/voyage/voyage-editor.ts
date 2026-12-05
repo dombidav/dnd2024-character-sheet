@@ -1,3 +1,5 @@
+import { AbilityUtils, ActorUtils } from '@template/dnd5e-core';
+import { effectiveQuality } from '../maintenance/maintenance-state.ts';
 import { getRationDay } from '../rations/rations-state.ts';
 import {
     ask,
@@ -8,6 +10,7 @@ import {
     text,
 } from '../ship-manifest/ship-editor.ts';
 import { getShipState } from '../ship-manifest/ship-model.ts';
+import { loadScopes, validateLoad } from '../ship-manifest/ship-state.ts';
 import {
     type ShipApplication,
     type ShipChange,
@@ -44,7 +47,7 @@ function voyageChange(
 ): ShipChange {
     return {
         scope: 'voyage',
-        watched: ['voyage', 'ship'],
+        watched: ['voyage', 'ship', 'maintenance'],
         summary,
         detail,
         isGmOnly,
@@ -77,14 +80,31 @@ async function editPlan(
         });
     const options = (values: readonly string[]) =>
         values.map((value) => ({ value, label: value }));
+    const places = [
+        ...new Set(
+            [...game.scenes].flatMap((scene) =>
+                scene.name ? [scene.name] : [],
+            ),
+        ),
+    ].sort();
     const fields = [
         field('origin', 'Departure', plan?.origin ?? actor.name ?? '', {
             isRequired: true,
+            suggestions: places,
         }),
         field('destination', 'Destination', plan?.destination ?? '', {
             isRequired: true,
+            suggestions: places,
         }),
-        decimal('distance', 'Route distance (km)', plan?.distance ?? 0),
+        decimal('distance', 'Final leg distance (km)', plan?.distance ?? 0),
+        field(
+            'legs',
+            'Intermediate legs (location | km, one per line)',
+            plan?.legs
+                ?.map((leg) => `${leg.name} | ${leg.distance}`)
+                .join('\n') ?? '',
+            { kind: 'textarea' },
+        ),
         decimal('speed', 'Cruising speed (km/day)', plan?.speed ?? 0),
         decimal('multiplier', 'Ship time multiplier', plan?.multiplier ?? 1),
         field('pace', 'Pace', plan?.pace ?? 'Normal', {
@@ -122,7 +142,7 @@ async function editPlan(
         }),
         integer(
             'survival',
-            'Wisdom (Survival) modifier',
+            'Fallback Survival modifier',
             plan?.survival ?? 0,
             -100,
             100,
@@ -142,6 +162,24 @@ async function editPlan(
     const danger = dangers.find((value) => value === text(data, 'danger'));
     if (!pace || !danger) return null;
     const numeric = (name: string) => quantityAt(data, fields, name);
+    const legs = text(data, 'legs')
+        .split('\n')
+        .filter((line) => line.trim())
+        .map((line) => {
+            const [label, km, ...extra] = line.split('|');
+            const name = label?.trim();
+            const distance = Number(km);
+            if (
+                !name ||
+                extra.length ||
+                !Number.isFinite(distance) ||
+                distance <= 0
+            )
+                throw new Error(
+                    'Each intermediate leg needs a location and positive distance separated by |.',
+                );
+            return { name, distance };
+        });
     const next: VoyagePlan = {
         origin: text(data, 'origin', true),
         destination: text(data, 'destination', true),
@@ -157,6 +195,7 @@ async function editPlan(
         survival: numeric('survival'),
         bonus: numeric('bonus'),
         description: text(data, 'description'),
+        legs,
     };
     if (!next.distance || !next.speed || !next.multiplier)
         throw new Error(
@@ -165,6 +204,18 @@ async function editPlan(
     const days = voyageEstimate(next).days;
     if (!Number.isSafeInteger(Math.ceil(days)))
         throw new Error('The estimated travel time is too large.');
+    if (draft && draft.phase !== 'draft')
+        return voyageChange(
+            {
+                ...draft,
+                plan: next,
+                originalDays:
+                    draft.originalDays ?? voyageEstimate(draft.plan).days,
+                isCheckRequested: false,
+            },
+            'Revised voyage course',
+            `${next.origin} → ${next.destination} · ${next.pace} · ${draft.checks.length} completed checks retained`,
+        );
     return voyageChange(
         {
             plan: next,
@@ -185,7 +236,7 @@ export async function changeVoyage(
     actor: foundry.documents.Actor,
     host: ShipApplication,
     action: string,
-) {
+): Promise<ShipChange | null> {
     const ship = getShipState(actor);
     const voyage = ship.voyage;
     if (action !== 'navigate' && !game.user.isGM) return null;
@@ -195,6 +246,11 @@ export async function changeVoyage(
     )
         return editPlan(actor, host, voyage?.phase === 'draft' ? voyage : null);
     if (!voyage || voyage.phase === 'closed') return null;
+    if (
+        action === 'revise' &&
+        (voyage.phase === 'active' || voyage.phase === 'paused')
+    )
+        return editPlan(actor, host, voyage);
     const { plan } = voyage;
     const now = game.time.worldTime;
     const secondsPerDay = game.time.calendar.componentsToTime({ day: 1 });
@@ -219,7 +275,12 @@ export async function changeVoyage(
     }
     if (action === 'start' && voyage.phase === 'draft' && voyage.sea) {
         const change = voyageChange(
-            { ...voyage, phase: 'active', startedAt: now },
+            {
+                ...voyage,
+                phase: 'active',
+                startedAt: now,
+                originalDays: voyageEstimate(plan).days,
+            },
             'Started voyage',
             `${plan.origin} → ${plan.destination}`,
         );
@@ -227,6 +288,7 @@ export async function changeVoyage(
             ? {
                   ...change,
                   watched: [...change.watched, 'rations'] as const,
+                  relatedScopes: ['rations'],
                   update: {
                       ...change.update,
                       'system.rationSettledDay': getRationDay(now),
@@ -276,6 +338,32 @@ export async function changeVoyage(
         const fields = [
             field('consequence', 'Consequence or ruling', ''),
             decimal('delay', 'Total added travel days', voyage.delay),
+            field('component', 'Affected component', '', {
+                kind: 'select',
+                choices: [
+                    { value: '', label: 'No component' },
+                    ...ship.components.map((row) => ({
+                        value: row.id,
+                        label: row.name,
+                    })),
+                ],
+            }),
+            integer('hpChange', 'Component HP change', 0, -1_000_000_000),
+            field('cargo', 'Affected cargo', '', {
+                kind: 'select',
+                choices: [
+                    { value: '', label: 'No cargo' },
+                    ...ship.cargo.map((row) => ({
+                        value: row.id,
+                        label: row.name,
+                    })),
+                ],
+            }),
+            field('cargoChange', 'Cargo quantity change', 0, {
+                kind: 'decimal',
+                min: -1_000_000_000,
+                isRequired: true,
+            }),
         ];
         const data = await ask(
             host,
@@ -286,7 +374,31 @@ export async function changeVoyage(
         if (!data) return null;
         const delay = quantityAt(data, fields, 'delay');
         const consequence = text(data, 'consequence');
-        return voyageChange(
+        const component = ship.components.find(
+            (row) => row.id === text(data, 'component'),
+        );
+        const cargoRow = ship.cargo.find(
+            (row) => row.id === text(data, 'cargo'),
+        );
+        const hpChange = quantityAt(data, fields, 'hpChange');
+        const cargoChange = quantityAt(data, fields, 'cargoChange');
+        if ((hpChange && !component) || (cargoChange && !cargoRow))
+            throw new Error(
+                'Select the affected component or cargo for each nonzero change.',
+            );
+        const hp = component
+            ? Math.max(0, Math.min(component.maxHp, component.hp + hpChange))
+            : 0;
+        const quantity = (cargoRow?.quantity ?? 0) + cargoChange;
+        if (quantity < 0 || quantity > 1_000_000_000)
+            throw new Error('Cargo quantity would be out of range.');
+        const cargo = cargoChange
+            ? ship.cargo.map((row) =>
+                  row === cargoRow ? { ...row, quantity } : row,
+              )
+            : ship.cargo;
+        if (cargoChange > 0) validateLoad(ship, { ...ship, cargo });
+        const result = voyageChange(
             {
                 ...voyage,
                 delay,
@@ -296,8 +408,39 @@ export async function changeVoyage(
                 ],
             },
             'Reviewed Navigation Check',
-            `${last.outcome} · ${consequence || 'No consequence recorded'} · ${delay} added days`,
+            [
+                last.outcome,
+                consequence,
+                `${delay} added days`,
+                component && hpChange
+                    ? `${component.name}: ${component.hp} → ${hp} HP`
+                    : '',
+                cargoRow && cargoChange
+                    ? `${cargoRow.name}: ${cargoRow.quantity} → ${quantity}`
+                    : '',
+            ]
+                .filter(Boolean)
+                .join(' · '),
         );
+        return {
+            ...result,
+            watched: [...loadScopes, 'voyage'],
+            relatedScopes: [
+                ...(hpChange ? (['ship'] as const) : []),
+                ...(cargoChange ? (['cargo'] as const) : []),
+            ],
+            update: {
+                ...result.update,
+                ...(hpChange
+                    ? {
+                          'system.components': ship.components.map((row) =>
+                              row === component ? { ...row, hp } : row,
+                          ),
+                      }
+                    : {}),
+                ...(cargoChange ? { 'system.cargo': cargo } : {}),
+            },
+        };
     }
     if (
         !isActive ||
@@ -332,10 +475,17 @@ export async function changeVoyage(
             voyageEstimate(plan).baseDc +
             plan.dcAdjustment +
             seaCondition(voyage.sea.die).modifier;
+        const navigator: unknown = plan.navigatorId
+            ? game.actors.get(plan.navigatorId)
+            : undefined;
+        const survival =
+            ActorUtils.isCharacter(navigator) || ActorUtils.isNpc(navigator)
+                ? AbilityUtils.getSkillModifier(navigator, 'sur')
+                : plan.survival;
         const result = navigationResult(
             die,
-            plan.survival,
-            ship.baseQuality,
+            survival,
+            effectiveQuality(ship, getRationDay()),
             plan.bonus,
             dc,
         );

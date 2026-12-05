@@ -5,6 +5,20 @@ import {
 import { type HandlebarsRenderOptions } from '@client/applications/api/handlebars-application.mjs';
 import { type FilePickerConfiguration } from '@client/applications/apps/file-picker.mjs';
 import { MODULE_ID } from '../../module-id.ts';
+import { changeShipCombat } from '../combat/combat-editor.ts';
+import {
+    combatMovement,
+    getCombat,
+    isStationReady,
+    shipActionLimit,
+} from '../combat/combat-state.ts';
+import { changeMaintenance } from '../maintenance/maintenance-editor.ts';
+import {
+    crisisSeverity,
+    effectiveQuality,
+    fireCrew,
+    getMaintenance,
+} from '../maintenance/maintenance-state.ts';
 import {
     addShipFood,
     adjustShipFood,
@@ -21,7 +35,8 @@ import {
     seaDueAt,
     voyageEstimate,
 } from '../voyage/voyage-state.ts';
-import { commitShipChange, readReceipts } from './ship-commit.ts';
+import { commitShipChange, readReceipts, readUndo } from './ship-commit.ts';
+import { reviewShipUndo } from './ship-undo.ts';
 import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
     addShipNote,
@@ -55,6 +70,8 @@ const views = [
     { key: 'crew', label: 'Crew' },
     { key: 'cargo', label: 'Cargo & Passengers' },
     { key: 'rations', label: 'Rations' },
+    { key: 'combat', label: 'Combat' },
+    { key: 'maintenance', label: 'Maintenance' },
     { key: 'voyage', label: 'Voyage' },
     { key: 'log', label: 'Log' },
 ] as const;
@@ -64,6 +81,8 @@ const scopes = [
     { value: 'crew', label: 'Crew' },
     { value: 'cargo', label: 'Cargo & Passengers' },
     { value: 'rations', label: 'Rations' },
+    { value: 'combat', label: 'Combat' },
+    { value: 'maintenance', label: 'Maintenance' },
     { value: 'voyage', label: 'Voyage' },
     { value: 'note', label: 'Note' },
 ] as const;
@@ -122,6 +141,9 @@ export function registerShipSheet(): void {
                 shipRations: ShipManifestSheet.#rations,
                 shipForecast: ShipManifestSheet.#forecast,
                 shipVoyage: ShipManifestSheet.#voyage,
+                shipCombat: ShipManifestSheet.#combat,
+                shipMaintenance: ShipManifestSheet.#maintenance,
+                shipUndo: ShipManifestSheet.#undo,
             },
         };
 
@@ -173,7 +195,9 @@ export function registerShipSheet(): void {
                     isUnlinkedToken: this.actor.isToken,
                     kind: ship.kind,
                     captain: ship.captain,
-                    quality: ship.baseQuality,
+                    quality: ship.maintenance?.qualityEffects.length
+                        ? effectiveQuality(ship, getRationDay())
+                        : ship.baseQuality,
                 };
             if (id === 'navigation')
                 return {
@@ -362,7 +386,9 @@ export function registerShipSheet(): void {
                     elapsed: formatKg(elapsed),
                     remaining: formatKg(remaining),
                     normalDays: formatKg(estimate.normal),
-                    estimatedDays: formatKg(estimate.days),
+                    estimatedDays: formatKg(
+                        voyage.originalDays ?? estimate.days,
+                    ),
                     revisedDays: formatKg(estimate.days + voyage.delay),
                     nextSea:
                         due === null || isClosed
@@ -390,10 +416,114 @@ export function registerShipSheet(): void {
                         : 'GM',
                 };
             }
+            if (this.#view === 'combat') {
+                const combat = getCombat(ship);
+                const limit = shipActionLimit(crewTotals(ship).active);
+                const actionsLeft = Math.max(0, limit - combat.used.length);
+                const movement = combatMovement(ship);
+                const isMoving = combat.isOpen && combat.used.includes('move');
+                return {
+                    ...common,
+                    isCombat: true,
+                    isGm: canEditShip && game.user.isGM,
+                    combat,
+                    limit,
+                    actionsLeft,
+                    movement,
+                    isMoving,
+                    canMove:
+                        combat.isOpen &&
+                        !!actionsLeft &&
+                        !isMoving &&
+                        movement.speed > 0 &&
+                        isStationReady(ship, 'sails'),
+                    canCannons:
+                        combat.isOpen &&
+                        !!actionsLeft &&
+                        !combat.used.includes('cannons'),
+                    canBallistas:
+                        combat.isOpen &&
+                        !!actionsLeft &&
+                        !combat.used.includes('ballistas'),
+                    canReassign:
+                        combat.isOpen &&
+                        !!actionsLeft &&
+                        !combat.used.includes('reassign'),
+                    remainingFt: Math.max(
+                        0,
+                        Math.min(movement.speed, combat.moveSpeed) -
+                            combat.moved,
+                    ),
+                    usedActions: combat.used
+                        .map(
+                            (action) =>
+                                ({
+                                    move: 'Move',
+                                    cannons: 'Fire Cannons',
+                                    ballistas: 'Fire Ballistas',
+                                    'damage-control': 'Damage Control',
+                                    reassign: 'Reassign Crew',
+                                })[action],
+                        )
+                        .join(' · '),
+                    armament: ship.components
+                        .filter(
+                            ({ id }) => !['hull', 'sails', 'helm'].includes(id),
+                        )
+                        .map((component) => ({
+                            ...component,
+                            weapon: combat.weapons.find(
+                                ({ componentId }) =>
+                                    componentId === component.id,
+                            ),
+                        })),
+                };
+            }
+            if (this.#view === 'maintenance') {
+                const maintenance = getMaintenance(ship);
+                const combat = getCombat(ship);
+                const day = getRationDay();
+                return {
+                    ...common,
+                    isMaintenance: true,
+                    isGm: canEditShip && game.user.isGM,
+                    maintenance,
+                    flooding: ship.floodingLevel,
+                    isSinking: ship.floodingLevel > 4,
+                    requiredFireCrew: fireCrew[maintenance.fire],
+                    canRespond:
+                        canEditShip &&
+                        combat.isOpen &&
+                        !combat.used.includes('damage-control') &&
+                        combat.used.length <
+                            shipActionLimit(crewTotals(ship).active),
+                    canSettleRound:
+                        !game.combat ||
+                        maintenance.floodEncounterId !== game.combat.id ||
+                        (game.combat.round ?? 0) > maintenance.floodRound,
+                    quality: effectiveQuality(ship, day),
+                    baseQuality: ship.baseQuality,
+                    qualityEffects: maintenance.qualityEffects.filter(
+                        (effect) =>
+                            effect.expiresDay === null ||
+                            day < effect.expiresDay,
+                    ),
+                    crises: maintenance.crises.map((crisis) => ({
+                        ...crisis,
+                        severityName: crisisSeverity[crisis.severity - 1],
+                        isResolved: crisis.progress >= crisis.required,
+                    })),
+                };
+            }
             const filter = this.#logFilter;
             return {
                 ...common,
                 isLog: true,
+                isGm: canEditShip && game.user.isGM,
+                undo:
+                    canEditShip && game.user.isGM
+                        ? readUndo(this.actor)
+                        : undefined,
                 logFilter: filter,
                 log: logPage(
                     readReceipts(this.actor),
@@ -627,6 +757,34 @@ export function registerShipSheet(): void {
             const action = target.dataset.kind;
             if (action)
                 return this.#save(() => changeVoyage(this.actor, this, action));
+        }
+
+        static #combat(
+            this: ShipManifestSheet,
+            _event: Event,
+            target: HTMLElement,
+        ) {
+            const { kind, row } = target.dataset;
+            if (kind)
+                return this.#save(() =>
+                    changeShipCombat(this.actor, this, kind, row),
+                );
+        }
+
+        static #maintenance(
+            this: ShipManifestSheet,
+            _event: Event,
+            target: HTMLElement,
+        ) {
+            const { kind, row } = target.dataset;
+            if (kind)
+                return this.#save(() =>
+                    changeMaintenance(this.actor, this, kind, row),
+                );
+        }
+
+        static #undo(this: ShipManifestSheet) {
+            return this.#save(() => reviewShipUndo(this.actor, this));
         }
 
         static #forecast(this: ShipManifestSheet) {

@@ -266,6 +266,98 @@
     </section>
     {{/if}}
 
+    {{#if isCombat}}
+    <h2>Combat</h2>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Ship turn {{combat.turn}}</h3>
+            {{#if isGm}}{{#if combat.isOpen}}
+            <button type="button" data-action="shipCombat" data-kind="end">End ship turn</button>
+            {{else}}<button type="button" data-action="shipCombat" data-kind="start">Start ship turn</button>{{/if}}{{/if}}
+        </div>
+        <p>{{actionsLeft}} / {{limit}} Ship Actions available{{#if usedActions}} · Used {{usedActions}}{{/if}}</p>
+        {{#if canEditShip}}
+        <div class="ship-row-actions">
+            {{#if canMove}}<button type="button" data-action="shipCombat" data-kind="move">Move</button>{{/if}}
+            {{#if canCannons}}<button type="button" data-action="shipCombat" data-kind="cannons">Fire cannons</button>{{/if}}
+            {{#if canBallistas}}<button type="button" data-action="shipCombat" data-kind="ballistas">Fire ballistas</button>{{/if}}
+            {{#if canReassign}}<button type="button" data-action="shipCombat" data-kind="reassign">Reassign crew</button>{{/if}}
+            <button type="button" data-action="shipView" data-view="maintenance">Damage Control</button>
+        </div>
+        {{/if}}
+    </section>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Movement</h3>{{#if isGm}}<button type="button" data-action="shipCombat" data-kind="settings">Movement settings</button>{{/if}}</div>
+        <p>Speed {{movement.speed}} ft · Wind {{combat.windSpeed}} ft · Sails −{{movement.sailPenalty}} ft · Load −{{movement.penalty}} ft</p>
+        <p>Heading {{combat.heading}}° · Turning distance {{movement.td}} ft · {{combat.sinceTurn}} ft since last turn</p>
+        {{#if isMoving}}
+        <p>{{combat.moved}} ft moved · {{remainingFt}} ft remaining · {{combat.turns}} / 2 turns</p>
+        {{#if canEditShip}}<div class="ship-row-actions">
+            <button type="button" data-action="shipCombat" data-kind="straight">Straight 15 ft</button>
+            <button type="button" data-action="shipCombat" data-kind="diagonal">Diagonal step</button>
+            <button type="button" data-action="shipCombat" data-kind="left">Turn 45° left</button>
+            <button type="button" data-action="shipCombat" data-kind="right">Turn 45° right</button>
+        </div>{{/if}}
+        {{/if}}
+    </section>
+    <section class="ship-panel">
+        <h3>Armament</h3>
+        <ul class="ship-rows">{{#each armament}}
+            <li><div><strong>{{name}}</strong><small>{{hp}} / {{maxHp}} HP{{#if weapon}} · {{weapon.kind}} · {{weapon.position}} · {{weapon.arc}} · {{weapon.normalRange}} / {{weapon.longRange}} ft{{/if}}</small></div>
+            {{#if @root.isGm}}<button type="button" data-action="shipCombat" data-kind="weapon" data-row="{{id}}" aria-label="Configure {{name}}">Configure</button>{{/if}}</li>
+        {{else}}<li class="ship-muted">Add weapon components in Overview first.</li>{{/each}}</ul>
+    </section>
+    {{/if}}
+
+    {{#if isMaintenance}}
+    <h2>Maintenance</h2>
+    <div class="ship-columns">
+        <section class="ship-panel">
+            <div class="ship-heading"><h3>Fire</h3>{{#if isGm}}<button type="button" data-action="shipMaintenance" data-kind="fire">Record fire</button>{{/if}}</div>
+            <p>Level {{maintenance.fire}} · {{maintenance.fireProgress}} firefighting actions completed</p>
+            {{#if maintenance.fire}}<p>{{requiredFireCrew}} crew needed</p>
+            {{#if canRespond}}<button type="button" data-action="shipMaintenance" data-kind="fight">Fight fire</button>{{/if}}{{/if}}
+        </section>
+        <section class="ship-panel">
+            <div class="ship-heading"><h3>Flooding</h3>{{#if isGm}}<button type="button" data-action="shipMaintenance" data-kind="leak">Record leak</button>{{/if}}</div>
+            <p>Flooding level {{flooding}} · Last settled round {{maintenance.floodRound}}</p>
+            {{#if isSinking}}<p class="ship-alert">Sinking threshold exceeded.</p>{{/if}}
+            <ul class="ship-rows">{{#each maintenance.leaks}}
+                <li>{{name}}{{#if @root.canRespond}}<button type="button" data-action="shipMaintenance" data-kind="seal" data-row="{{id}}">Seal leak</button>{{/if}}</li>
+            {{else}}<li class="ship-muted">No active leaks.</li>{{/each}}</ul>
+            <div class="ship-row-actions">
+                {{#if canRespond}}{{#if flooding}}<button type="button" data-action="shipMaintenance" data-kind="pump">Pump water</button>{{/if}}{{/if}}
+                {{#if isGm}}{{#if canSettleRound}}<button type="button" data-action="shipMaintenance" data-kind="round">Settle combat round</button>{{/if}}{{/if}}
+            </div>
+        </section>
+    </div>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Crises</h3>{{#if isGm}}<div class="ship-row-actions">
+            <button type="button" data-action="shipMaintenance" data-kind="crisis">Record crisis</button>
+            {{#unless maintenance.hasCargoRisk}}<button type="button" data-action="shipMaintenance" data-kind="risk">Record cargo risk</button>{{/unless}}
+        </div>{{/if}}</div>
+        {{#if maintenance.hasCargoRisk}}<p class="ship-alert">Cargo needs securing.</p>{{#if canRespond}}<button type="button" data-action="shipMaintenance" data-kind="secure">Secure cargo</button>{{/if}}{{/if}}
+        <ul class="ship-rows">{{#each crises}}
+            <li><div><strong>{{name}}</strong><small>{{severityName}} · {{progress}} / {{required}}{{#if detail}} · {{detail}}{{/if}}</small></div>
+            {{#unless isResolved}}{{#if @root.canRespond}}<button type="button" data-action="shipMaintenance" data-kind="progress" data-row="{{id}}">Respond</button>{{/if}}{{/unless}}</li>
+        {{else}}<li class="ship-muted">No custom crises recorded.</li>{{/each}}</ul>
+    </section>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Repair and crew quality</h3>{{#if isGm}}<div class="ship-row-actions">
+            <button type="button" data-action="shipMaintenance" data-kind="repair">Record repair work</button>
+            <button type="button" data-action="shipMaintenance" data-kind="quality">Record CQ effect</button>
+        </div>{{/if}}</div>
+        <p>Effective CQ {{quality}} · Base CQ {{baseQuality}}</p>
+        <ul class="ship-rows">{{#each qualityEffects}}<li>{{name}} · {{modifier}} CQ</li>{{/each}}</ul>
+    </section>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Expenses</h3>{{#if isGm}}<button type="button" data-action="shipMaintenance" data-kind="expense">Record expense</button>{{/if}}</div>
+        <ul class="ship-rows">{{#each maintenance.expenses}}
+            <li><div><strong>{{name}}</strong><small>{{kind}} · {{period}} · {{gp}} gp · {{#if isPaid}}Paid{{else}}Open{{/if}}</small></div>
+            {{#if @root.isGm}}{{#unless isPaid}}<button type="button" data-action="shipMaintenance" data-kind="paid" data-row="{{id}}">Mark paid</button>{{/unless}}{{/if}}</li>
+        {{else}}<li class="ship-muted">No expenses recorded.</li>{{/each}}</ul>
+    </section>
+    {{/if}}
+
     {{#if isVoyage}}
     <div class="ship-heading"><h2>Voyage</h2>
         {{#if isGm}}
@@ -280,7 +372,7 @@
             <h3>{{voyage.plan.origin}} → {{voyage.plan.destination}}</h3>
             <p>{{voyage.phase}} · {{voyage.plan.pace}} pace · {{voyage.plan.danger}} route</p>
             <dl class="ship-dimensions">
-                <div><dt>Distance</dt><dd>{{voyage.plan.distance}} km</dd></div>
+                <div><dt>Distance</dt><dd>{{estimate.distance}} km</dd></div>
                 <div><dt>Cruising speed</dt><dd>{{voyage.plan.speed}} km/day</dd></div>
                 <div><dt>Normal time (×{{voyage.plan.multiplier}})</dt><dd>{{normalDays}} days</dd></div>
                 <div><dt>Original estimate</dt><dd>{{estimatedDays}} days</dd></div>
@@ -291,6 +383,10 @@
                 {{/unless}}
                 <div><dt>Checks</dt><dd>{{voyage.checks.length}} / {{estimate.checks}} · default {{estimate.baseChecks}}</dd></div>
             </dl>
+            {{#if voyage.plan.legs.length}}<ol>
+                {{#each voyage.plan.legs}}<li>{{name}} · {{distance}} km</li>{{/each}}
+                <li>{{voyage.plan.destination}} · {{voyage.plan.distance}} km</li>
+            </ol>{{/if}}
             {{#if voyage.plan.description}}<p>{{voyage.plan.description}}</p>{{/if}}
             {{#if forecast}}
             <p>{{forecast.needed}} portions needed for {{forecast.days}} days · {{load.loadLabel}} load</p>
@@ -301,6 +397,7 @@
                 {{#if isDraft}}{{#if voyage.sea}}<button type="button" data-action="shipVoyage" data-kind="start">Start voyage</button>{{/if}}{{/if}}
                 {{#if isActive}}<button type="button" data-action="shipVoyage" data-kind="pause">Pause</button>{{/if}}
                 {{#if isPaused}}<button type="button" data-action="shipVoyage" data-kind="resume">Resume</button>{{/if}}
+                {{#unless isDraft}}{{#unless isClosed}}<button type="button" data-action="shipVoyage" data-kind="revise">Revise course</button>{{/unless}}{{/unless}}
                 {{#unless isDraft}}{{#unless isClosed}}<button type="button" data-action="shipVoyage" data-kind="finish">Close voyage</button>{{/unless}}{{/unless}}
             </div>
             {{/if}}
@@ -316,7 +413,7 @@
                 {{else if isDue}}{{#unless isClosed}}<button type="button" data-action="shipVoyage" data-kind="sea">Roll sea conditions</button>{{/unless}}{{/if}}
             {{/if}}
             <h3>Navigation Check</h3>
-            <p>{{navigator}} · Survival {{voyage.plan.survival}} · DC {{dc}} (route {{estimate.baseDc}}, GM adjustment {{voyage.plan.dcAdjustment}})</p>
+            <p>{{navigator}} · Fallback Survival {{voyage.plan.survival}} · DC {{dc}} (route {{estimate.baseDc}}, GM adjustment {{voyage.plan.dcAdjustment}})</p>
             {{#if canRequest}}<button type="button" data-action="shipVoyage" data-kind="request">Request Navigation Check</button>{{/if}}
             {{#if canRollNavigation}}<button type="button" data-action="shipVoyage" data-kind="navigate">Roll Navigation Check</button>{{/if}}
             {{#if voyage.isCheckRequested}}<p>Navigation Check requested.</p>{{/if}}
@@ -334,7 +431,10 @@
 
     {{#if isLog}}
     <div class="ship-heading"><h2>Log</h2>
-        {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="note">Add public note</button>{{/if}}
+        <div class="ship-row-actions">
+            {{#if undo}}<button type="button" data-action="shipUndo">Review undo</button>{{/if}}
+            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="note">Add public note</button>{{/if}}
+        </div>
     </div>
     {{#if log.hasConflict}}<p class="ship-alert">Overlapping edits are recorded below. Review the current ship values before recording any correction.</p>{{/if}}
     <section class="ship-panel">

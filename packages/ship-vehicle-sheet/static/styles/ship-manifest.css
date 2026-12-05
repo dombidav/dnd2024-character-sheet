@@ -387,6 +387,11 @@
     gap: 0.25rem;
 }
 
+.ship-manifest-dialog p {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 .ship-manifest-dialog label {
     display: grid;
     grid-template-columns: 1fr minmax(120px, 1fr);

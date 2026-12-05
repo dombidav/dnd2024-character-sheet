@@ -16,6 +16,7 @@ export interface VoyagePlan {
     survival: number;
     bonus: number;
     description: string;
+    legs?: { name: string; distance: number }[];
 }
 
 export interface SeaCondition {
@@ -45,4 +46,5 @@ export interface Voyage {
     checks: NavigationResult[];
     isCheckRequested: boolean;
     delay: number;
+    originalDays?: number;
 }

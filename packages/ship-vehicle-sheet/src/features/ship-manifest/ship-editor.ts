@@ -102,12 +102,15 @@ export async function ask(
         caption.textContent = spec.label;
         label.append(caption);
         const input =
-            spec.kind === 'select'
+            spec.kind === 'select' || spec.kind === 'multi'
                 ? doc.createElement('select')
-                : doc.createElement('input');
+                : spec.kind === 'textarea'
+                  ? doc.createElement('textarea')
+                  : doc.createElement('input');
         input.name = spec.name;
         input.required = spec.isRequired ?? false;
         if (input.tagName === 'SELECT') {
+            if (spec.kind === 'multi') input.setAttribute('multiple', '');
             for (const choice of spec.choices ?? []) {
                 const option = doc.createElement('option');
                 option.value = choice.value;
@@ -126,6 +129,20 @@ export async function ask(
                 input.max = String(spec.max ?? 1_000_000_000);
                 input.step = spec.kind === 'integer' ? '1' : 'any';
             } else input.maxLength = spec.length ?? 500;
+            if (spec.suggestions?.length) {
+                const list = doc.createElement('datalist');
+                list.id = `ship-choices-${foundry.utils.randomID()}`;
+                input.setAttribute('list', list.id);
+                for (const value of spec.suggestions) {
+                    const option = doc.createElement('option');
+                    option.value = value;
+                    list.append(option);
+                }
+                label.append(list);
+            }
+        } else if (input instanceof doc.defaultView!.HTMLTextAreaElement) {
+            input.textContent = String(spec.value);
+            input.maxLength = spec.length ?? 500;
         }
         if (isFirst) {
             input.autofocus = true;
@@ -204,6 +221,8 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         rations,
         rationSettledDay,
         voyage,
+        combat,
+        maintenance,
         revisions,
         recent,
     } = getShipState(actor);
@@ -225,6 +244,8 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         rations,
         rationSettledDay,
         voyage,
+        combat,
+        maintenance,
         revisions,
         recent,
     };
@@ -527,6 +548,14 @@ export async function editShipRow(
                     ? quantityAt(data, fields, 'required')
                     : (row?.required ?? 0),
             });
+            if (
+                ship.combat?.isOpen &&
+                stations.find((station) => station.id === id)?.assigned !==
+                    (row?.assigned ?? 0)
+            )
+                throw new Error(
+                    'Use Reassign crew on the Combat tab during a ship turn.',
+                );
             if (
                 stations.find((station) => station.id === id)?.assigned !==
                 row?.assigned

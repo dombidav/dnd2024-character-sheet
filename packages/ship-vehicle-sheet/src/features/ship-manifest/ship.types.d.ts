@@ -1,10 +1,26 @@
 import { type RationBatch } from '../rations/rations.types.js';
 import { type Voyage } from '../voyage/voyage.types.js';
+import { type ShipCombat } from '../combat/combat.types.js';
+import { type ShipMaintenance } from '../maintenance/maintenance.types.js';
 
 export type ShipView =
-    'overview' | 'crew' | 'cargo' | 'rations' | 'voyage' | 'log';
+    | 'overview'
+    | 'crew'
+    | 'cargo'
+    | 'rations'
+    | 'combat'
+    | 'maintenance'
+    | 'voyage'
+    | 'log';
 export type ShipScope =
-    'ship' | 'crew' | 'cargo' | 'rations' | 'voyage' | 'note';
+    | 'ship'
+    | 'crew'
+    | 'cargo'
+    | 'rations'
+    | 'combat'
+    | 'maintenance'
+    | 'voyage'
+    | 'note';
 export type ShipSection =
     'components' | 'officers' | 'stations' | 'cargo' | 'passengers';
 
@@ -85,6 +101,8 @@ export interface ShipState {
     rations: RationBatch[];
     rationSettledDay: number | null;
     voyage: Voyage | null;
+    combat: ShipCombat | null;
+    maintenance: ShipMaintenance | null;
     revisions: Record<ShipScope, string>;
     recent: ShipReceipt[];
 }
@@ -96,6 +114,8 @@ export interface ShipChange {
     detail: string;
     update: Record<string, unknown>;
     isGmOnly?: boolean;
+    relatedScopes?: readonly ShipScope[];
+    undoOf?: string;
 }
 
 export interface FieldChoice {
@@ -107,7 +127,8 @@ export interface EditorField {
     name: string;
     label: string;
     value: string | number;
-    kind?: 'text' | 'decimal' | 'integer' | 'select';
+    kind?: 'text' | 'decimal' | 'integer' | 'select' | 'multi' | 'textarea';
+    suggestions?: readonly string[];
     min?: number;
     max?: number;
     length?: number;

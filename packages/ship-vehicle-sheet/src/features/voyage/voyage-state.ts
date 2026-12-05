@@ -8,10 +8,15 @@ const paceRules = {
 const routeDc = { Normal: 16, Dangerous: 20, Extreme: 24 } as const;
 
 export function voyageEstimate(plan: VoyagePlan) {
-    const normal = (plan.distance / plan.speed) * plan.multiplier;
+    const distance = (plan.legs ?? []).reduce(
+        (total, leg) => total + leg.distance,
+        plan.distance,
+    );
+    const normal = (distance / plan.speed) * plan.multiplier;
     const [time, checks] = paceRules[plan.pace];
     const baseChecks = Math.min(5, Math.max(1, Math.ceil(normal / 7) + checks));
     return {
+        distance,
         normal,
         days: normal * time,
         baseChecks,
