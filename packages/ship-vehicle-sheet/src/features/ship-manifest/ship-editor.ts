@@ -203,6 +203,7 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         passengers,
         rations,
         rationSettledDay,
+        voyage,
         revisions,
         recent,
     } = getShipState(actor);
@@ -223,6 +224,7 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         passengers,
         rations,
         rationSettledDay,
+        voyage,
         revisions,
         recent,
     };

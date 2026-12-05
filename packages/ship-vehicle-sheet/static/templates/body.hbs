@@ -266,6 +266,72 @@
     </section>
     {{/if}}
 
+    {{#if isVoyage}}
+    <div class="ship-heading"><h2>Voyage</h2>
+        {{#if isGm}}
+        {{#if isDraft}}<button type="button" data-action="shipVoyage" data-kind="plan">Edit plan</button>
+        {{else if isClosed}}<button type="button" data-action="shipVoyage" data-kind="plan">Plan a new voyage</button>
+        {{else}}{{#unless voyage}}<button type="button" data-action="shipVoyage" data-kind="plan">Plan a voyage</button>{{/unless}}{{/if}}
+        {{/if}}
+    </div>
+    {{#if voyage}}
+    <div class="ship-columns">
+        <section class="ship-panel">
+            <h3>{{voyage.plan.origin}} → {{voyage.plan.destination}}</h3>
+            <p>{{voyage.phase}} · {{voyage.plan.pace}} pace · {{voyage.plan.danger}} route</p>
+            <dl class="ship-dimensions">
+                <div><dt>Distance</dt><dd>{{voyage.plan.distance}} km</dd></div>
+                <div><dt>Cruising speed</dt><dd>{{voyage.plan.speed}} km/day</dd></div>
+                <div><dt>Normal time (×{{voyage.plan.multiplier}})</dt><dd>{{normalDays}} days</dd></div>
+                <div><dt>Original estimate</dt><dd>{{estimatedDays}} days</dd></div>
+                {{#unless isDraft}}
+                <div><dt>Revised estimate</dt><dd>{{revisedDays}} days</dd></div>
+                <div><dt>Elapsed</dt><dd>{{elapsed}} days</dd></div>
+                {{#unless isClosed}}<div><dt>Remaining</dt><dd>{{remaining}} days</dd></div>{{/unless}}
+                {{/unless}}
+                <div><dt>Checks</dt><dd>{{voyage.checks.length}} / {{estimate.checks}} · default {{estimate.baseChecks}}</dd></div>
+            </dl>
+            {{#if voyage.plan.description}}<p>{{voyage.plan.description}}</p>{{/if}}
+            {{#if forecast}}
+            <p>{{forecast.needed}} portions needed for {{forecast.days}} days · {{load.loadLabel}} load</p>
+            {{#if forecast.missing}}<p class="ship-alert">{{forecast.missing}} portions short after pending meals and expiry.</p>{{/if}}
+            {{/if}}
+            {{#if isGm}}
+            <div class="ship-row-actions">
+                {{#if isDraft}}{{#if voyage.sea}}<button type="button" data-action="shipVoyage" data-kind="start">Start voyage</button>{{/if}}{{/if}}
+                {{#if isActive}}<button type="button" data-action="shipVoyage" data-kind="pause">Pause</button>{{/if}}
+                {{#if isPaused}}<button type="button" data-action="shipVoyage" data-kind="resume">Resume</button>{{/if}}
+                {{#unless isDraft}}{{#unless isClosed}}<button type="button" data-action="shipVoyage" data-kind="finish">Close voyage</button>{{/unless}}{{/unless}}
+            </div>
+            {{/if}}
+        </section>
+        <section class="ship-panel">
+            <h3>Sea Roll</h3>
+            {{#if condition}}<p>d20 {{voyage.sea.die}} · {{condition.label}} · DC modifier {{condition.modifier}}</p>
+            {{else}}<p>Roll before departure.</p>{{/if}}
+            {{#if isDue}}<p class="ship-alert">A new Sea Roll is due.</p>
+            {{else if nextSea}}<p>Next Sea Roll in {{nextSea}} days.</p>{{/if}}
+            {{#if isGm}}
+                {{#if isDraft}}<button type="button" data-action="shipVoyage" data-kind="sea">Roll sea conditions</button>
+                {{else if isDue}}{{#unless isClosed}}<button type="button" data-action="shipVoyage" data-kind="sea">Roll sea conditions</button>{{/unless}}{{/if}}
+            {{/if}}
+            <h3>Navigation Check</h3>
+            <p>{{navigator}} · Survival {{voyage.plan.survival}} · DC {{dc}} (route {{estimate.baseDc}}, GM adjustment {{voyage.plan.dcAdjustment}})</p>
+            {{#if canRequest}}<button type="button" data-action="shipVoyage" data-kind="request">Request Navigation Check</button>{{/if}}
+            {{#if canRollNavigation}}<button type="button" data-action="shipVoyage" data-kind="navigate">Roll Navigation Check</button>{{/if}}
+            {{#if voyage.isCheckRequested}}<p>Navigation Check requested.</p>{{/if}}
+            {{#if needsReview}}{{#if isGm}}<button type="button" data-action="shipVoyage" data-kind="review">Review &amp; apply</button>{{/if}}{{/if}}
+            <ul class="ship-rows">
+                {{#each voyage.checks}}
+                <li><div><strong>{{outcome}}</strong><small>d20 {{die}} · Survival {{survival}} · CQ {{quality}} · Other {{bonus}} · Contribution {{contribution}} · Total {{total}} vs DC {{dc}} · Margin {{margin}}</small>
+                {{#if consequence}}<small>{{consequence}}</small>{{/if}}</div></li>
+                {{/each}}
+            </ul>
+        </section>
+    </div>
+    {{else}}<p>No voyage planned.</p>{{/if}}
+    {{/if}}
+
     {{#if isLog}}
     <div class="ship-heading"><h2>Log</h2>
         {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="note">Add public note</button>{{/if}}

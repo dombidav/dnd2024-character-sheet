@@ -220,11 +220,17 @@ export function registerShipModel(): void {
                 }),
             ),
             rationSettledDay: optionalDay(),
+            voyage: new ObjectField({
+                required: true,
+                nullable: true,
+                initial: null,
+            }),
             revisions: new SchemaField({
                 ship: text(),
                 crew: text(),
                 cargo: text(),
                 rations: text(),
+                voyage: text(),
                 note: text(),
             }),
             recent: new ArrayField(receipt()),

@@ -1,7 +1,10 @@
 import { type RationBatch } from '../rations/rations.types.js';
+import { type Voyage } from '../voyage/voyage.types.js';
 
-export type ShipView = 'overview' | 'crew' | 'cargo' | 'rations' | 'log';
-export type ShipScope = 'ship' | 'crew' | 'cargo' | 'rations' | 'note';
+export type ShipView =
+    'overview' | 'crew' | 'cargo' | 'rations' | 'voyage' | 'log';
+export type ShipScope =
+    'ship' | 'crew' | 'cargo' | 'rations' | 'voyage' | 'note';
 export type ShipSection =
     'components' | 'officers' | 'stations' | 'cargo' | 'passengers';
 
@@ -81,6 +84,7 @@ export interface ShipState {
     passengers: ShipPassengers[];
     rations: RationBatch[];
     rationSettledDay: number | null;
+    voyage: Voyage | null;
     revisions: Record<ShipScope, string>;
     recent: ShipReceipt[];
 }

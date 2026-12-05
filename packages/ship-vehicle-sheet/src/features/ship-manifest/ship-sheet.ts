@@ -10,7 +10,17 @@ import {
     adjustShipFood,
     settleShipRations,
 } from '../rations/rations-editor.ts';
-import { getRationDay, getRationsContext } from '../rations/rations-state.ts';
+import {
+    forecastRations,
+    getRationDay,
+    getRationsContext,
+} from '../rations/rations-state.ts';
+import { canNavigate, changeVoyage } from '../voyage/voyage-editor.ts';
+import {
+    seaCondition,
+    seaDueAt,
+    voyageEstimate,
+} from '../voyage/voyage-state.ts';
 import { commitShipChange, readReceipts } from './ship-commit.ts';
 import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
@@ -45,6 +55,7 @@ const views = [
     { key: 'crew', label: 'Crew' },
     { key: 'cargo', label: 'Cargo & Passengers' },
     { key: 'rations', label: 'Rations' },
+    { key: 'voyage', label: 'Voyage' },
     { key: 'log', label: 'Log' },
 ] as const;
 const shipRenderSummary = Symbol('ship render summary');
@@ -53,6 +64,7 @@ const scopes = [
     { value: 'crew', label: 'Crew' },
     { value: 'cargo', label: 'Cargo & Passengers' },
     { value: 'rations', label: 'Rations' },
+    { value: 'voyage', label: 'Voyage' },
     { value: 'note', label: 'Note' },
 ] as const;
 const collator = new Intl.Collator(undefined, {
@@ -109,6 +121,7 @@ export function registerShipSheet(): void {
                 shipPage: ShipManifestSheet.#page,
                 shipRations: ShipManifestSheet.#rations,
                 shipForecast: ShipManifestSheet.#forecast,
+                shipVoyage: ShipManifestSheet.#voyage,
             },
         };
 
@@ -286,6 +299,97 @@ export function registerShipSheet(): void {
                     },
                 };
             }
+            if (this.#view === 'voyage') {
+                const voyage = ship.voyage;
+                const isGm = canEditShip && game.user.isGM;
+                if (!voyage) return { ...common, isVoyage: true, isGm };
+                const now = game.time.worldTime;
+                const secondsPerDay = game.time.calendar.componentsToTime({
+                    day: 1,
+                });
+                const estimate = voyageEstimate(voyage.plan);
+                const due = seaDueAt(voyage, secondsPerDay);
+                const isDraft = voyage.phase === 'draft';
+                const isActive = voyage.phase === 'active';
+                const isPaused = voyage.phase === 'paused';
+                const isClosed = voyage.phase === 'closed';
+                const isDue = !isClosed && due !== null && now >= due;
+                const elapsed =
+                    voyage.startedAt === null
+                        ? 0
+                        : Math.max(
+                              0,
+                              ((voyage.endedAt ?? now) - voyage.startedAt) /
+                                  secondsPerDay,
+                          );
+                const remaining = isClosed
+                    ? 0
+                    : Math.max(0, estimate.days + voyage.delay - elapsed);
+                const condition = voyage.sea
+                    ? seaCondition(voyage.sea.die)
+                    : undefined;
+                const load =
+                    shared[shipRenderSummary]?.load ?? getLoadContext(ship);
+                const rationDays = Math.ceil(remaining);
+                const forecast = isClosed
+                    ? undefined
+                    : forecastRations(
+                          ship.rations,
+                          getRationDay(now),
+                          ship.rationSettledDay,
+                          load.aboard,
+                          rationDays,
+                      );
+                const needsReview =
+                    !isClosed && voyage.checks.at(-1)?.consequence === null;
+                const canCheck =
+                    isActive &&
+                    !!condition &&
+                    !isDue &&
+                    !needsReview &&
+                    voyage.checks.length < estimate.checks;
+                return {
+                    ...common,
+                    isVoyage: true,
+                    isGm,
+                    voyage,
+                    estimate,
+                    isDraft,
+                    isActive,
+                    isPaused,
+                    isClosed,
+                    isDue,
+                    elapsed: formatKg(elapsed),
+                    remaining: formatKg(remaining),
+                    normalDays: formatKg(estimate.normal),
+                    estimatedDays: formatKg(estimate.days),
+                    revisedDays: formatKg(estimate.days + voyage.delay),
+                    nextSea:
+                        due === null || isClosed
+                            ? ''
+                            : formatKg(
+                                  Math.max(0, (due - now) / secondsPerDay),
+                              ),
+                    condition,
+                    dc:
+                        estimate.baseDc +
+                        voyage.plan.dcAdjustment +
+                        (condition?.modifier ?? 0),
+                    forecast,
+                    load,
+                    needsReview,
+                    canRequest: isGm && canCheck && !voyage.isCheckRequested,
+                    canRollNavigation:
+                        canEditShip &&
+                        canCheck &&
+                        voyage.isCheckRequested &&
+                        canNavigate(voyage),
+                    navigator: voyage.plan.navigatorId
+                        ? (game.actors.get(voyage.plan.navigatorId)?.name ??
+                          'Linked navigator')
+                        : 'GM',
+                };
+            }
             const filter = this.#logFilter;
             return {
                 ...common,
@@ -316,13 +420,16 @@ export function registerShipSheet(): void {
                 'ship-manifest-dark',
                 this.#darkTheme,
             );
-            if (this.#view === 'rations') {
+            if (this.#view === 'rations' || this.#view === 'voyage') {
                 this.#worldTimeHook ??= Hooks.on(
                     'updateWorldTime',
                     (worldTime) => {
                         if (
                             this.rendered &&
-                            getRationDay(worldTime) !== this.#rationViewDay
+                            (this.#view === 'voyage' ||
+                                (this.#view === 'rations' &&
+                                    getRationDay(worldTime) !==
+                                        this.#rationViewDay))
                         )
                             void this.#renderParts(['body']);
                     },
@@ -510,6 +617,16 @@ export function registerShipSheet(): void {
                 return this.#save(() => adjustShipFood(this.actor, this, row));
             if (kind === 'settle' && game.user.isGM)
                 return this.#save(() => settleShipRations(this.actor, this));
+        }
+
+        static #voyage(
+            this: ShipManifestSheet,
+            _event: Event,
+            target: HTMLElement,
+        ) {
+            const action = target.dataset.kind;
+            if (action)
+                return this.#save(() => changeVoyage(this.actor, this, action));
         }
 
         static #forecast(this: ShipManifestSheet) {

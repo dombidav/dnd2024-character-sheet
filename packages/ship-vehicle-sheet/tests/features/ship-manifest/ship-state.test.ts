@@ -81,7 +81,15 @@ function shipFixture(): ShipState {
         ],
         rations: [],
         rationSettledDay: null,
-        revisions: { ship: '', crew: '', cargo: '', rations: '', note: '' },
+        voyage: null,
+        revisions: {
+            ship: '',
+            crew: '',
+            cargo: '',
+            rations: '',
+            voyage: '',
+            note: '',
+        },
         recent: [],
     };
 }

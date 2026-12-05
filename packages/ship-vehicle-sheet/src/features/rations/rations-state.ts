@@ -83,6 +83,29 @@ export function applyRationMeals(
     return remaining;
 }
 
+export function forecastRations(
+    batches: readonly RationBatch[],
+    day: number,
+    settledDay: number | null,
+    aboard: number,
+    forecastDays: number,
+) {
+    const forecastStart = Math.max(day, settledDay ?? day);
+    const afterPending =
+        settledDay !== null && settledDay < day && forecastDays > 0
+            ? applyRationMeals(
+                  batches,
+                  planRationMeals(batches, settledDay, day, aboard).usage,
+              )
+            : batches;
+    return planRationMeals(
+        afterPending,
+        forecastStart,
+        forecastStart + forecastDays,
+        aboard,
+    );
+}
+
 export function getRationsContext(
     batches: readonly RationBatch[],
     day: number,
@@ -108,18 +131,12 @@ export function getRationsContext(
         };
     });
     const pendingDays = settledDay === null ? 0 : Math.max(0, day - settledDay);
-    const forecastStart = Math.max(day, settledDay ?? day);
-    const afterPending = pendingDays
-        ? applyRationMeals(
-              batches,
-              planRationMeals(batches, day - pendingDays, day, aboard).usage,
-          )
-        : batches;
-    const forecast = planRationMeals(
-        afterPending,
-        forecastStart,
-        forecastStart + forecastDays,
+    const forecast = forecastRations(
+        batches,
+        day,
+        settledDay,
         aboard,
+        forecastDays,
     );
     return {
         edible,
