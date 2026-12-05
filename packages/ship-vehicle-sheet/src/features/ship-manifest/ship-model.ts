@@ -2,6 +2,7 @@ import { MODULE_ID } from '../../module-id.ts';
 import { type SailorRoster, type ShipState } from './ship.types.js';
 
 export const SHIP_SUBTYPE = `${MODULE_ID}.ship`;
+export const MAX_BASE_CREW_QUALITY = 10;
 
 export function migrateSailorRoster(source: Record<string, unknown>): void {
     if (!Array.isArray(source.sailors)) return;
@@ -88,7 +89,12 @@ export function registerShipModel(): void {
             beamFt: quantity(),
             heightFt: quantity(),
             capacityKg: quantity(),
-            baseQuality: quantity(0, true, -10, 10),
+            baseQuality: quantity(
+                0,
+                true,
+                -MAX_BASE_CREW_QUALITY,
+                MAX_BASE_CREW_QUALITY,
+            ),
             components: new ArrayField(
                 new SchemaField({
                     id: text(),

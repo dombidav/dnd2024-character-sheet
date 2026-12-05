@@ -1,5 +1,5 @@
 import { waitForShipDialog } from './ship-dialog.ts';
-import { getShipState } from './ship-model.ts';
+import { getShipState, MAX_BASE_CREW_QUALITY } from './ship-model.ts';
 import {
     CARGO_CATEGORIES,
     formatKg,
@@ -140,9 +140,7 @@ async function ask(
                 label: 'Save',
                 default: true,
                 callback: (_event: Event, button: HTMLButtonElement) =>
-                    button.form?.reportValidity()
-                        ? new FormData(button.form)
-                        : null,
+                    button.form ? new FormData(button.form) : null,
             },
             { action: 'cancel', label: 'Cancel' },
         ],
@@ -233,7 +231,13 @@ export async function editShipDetails(
         decimal('beamFt', 'Beam (ft)', ship.beamFt),
         decimal('heightFt', 'Height (ft)', ship.heightFt),
         decimal('capacityKg', 'Cargo capacity (kg)', ship.capacityKg),
-        integer('baseQuality', 'Base crew quality', ship.baseQuality, -10, 10),
+        integer(
+            'baseQuality',
+            'Base crew quality',
+            ship.baseQuality,
+            -MAX_BASE_CREW_QUALITY,
+            MAX_BASE_CREW_QUALITY,
+        ),
     ];
     const data = await ask(host, 'Ship details', fields);
     if (!data) return null;
