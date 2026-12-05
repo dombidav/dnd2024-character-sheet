@@ -1,3 +1,4 @@
+import { waitForShipDialog } from './ship-dialog.ts';
 import { getShipState } from './ship-model.ts';
 import {
     CARGO_CATEGORIES,
@@ -8,6 +9,8 @@ import {
 } from './ship-state.ts';
 import {
     type EditorField,
+    type FieldChoice,
+    type ShipApplication,
     type ShipChange,
     type ShipScope,
     type ShipSection,
@@ -17,7 +20,6 @@ import {
 export function isShipSection(value: string | undefined): value is ShipSection {
     return (
         value === 'components' ||
-        value === 'sailors' ||
         value === 'officers' ||
         value === 'stations' ||
         value === 'cargo' ||
@@ -75,11 +77,12 @@ function decimal(name: string, label: string, value: number): EditorField {
 }
 
 async function ask(
-    doc: Document,
+    host: ShipApplication,
     title: string,
     fields: readonly EditorField[],
     message?: string,
 ): Promise<FormData | null> {
+    const doc = host.element.ownerDocument;
     const content = doc.createElement('div');
     content.className = 'ship-manifest-dialog';
     if (message) {
@@ -126,11 +129,10 @@ async function ask(
         label.append(input);
         content.append(label);
     }
-    const result = await foundry.applications.api.DialogV2.wait({
+    const result = await waitForShipDialog(host, {
         window: { title },
         position: { width: 430 },
         modal: true,
-        rejectClose: false,
         content: content.outerHTML,
         buttons: [
             {
@@ -185,6 +187,9 @@ function snapshotShip(actor: foundry.documents.Actor): ShipState {
     const {
         kind,
         captain,
+        lengthFt,
+        beamFt,
+        heightFt,
         capacityKg,
         baseQuality,
         components,
@@ -199,6 +204,9 @@ function snapshotShip(actor: foundry.documents.Actor): ShipState {
     return {
         kind,
         captain,
+        lengthFt,
+        beamFt,
+        heightFt,
         capacityKg,
         baseQuality,
         components,
@@ -214,38 +222,127 @@ function snapshotShip(actor: foundry.documents.Actor): ShipState {
 
 export async function editShipDetails(
     actor: foundry.documents.Actor,
-    doc: Document,
+    host: ShipApplication,
 ): Promise<ShipChange | null> {
     const ship = snapshotShip(actor);
     const fields = [
         field('name', 'Ship name', actor.name ?? '', { isRequired: true }),
         field('kind', 'Ship class', ship.kind, { isRequired: true }),
         field('captain', 'Captain', ship.captain),
+        decimal('lengthFt', 'Length (ft)', ship.lengthFt),
+        decimal('beamFt', 'Beam (ft)', ship.beamFt),
+        decimal('heightFt', 'Height (ft)', ship.heightFt),
         decimal('capacityKg', 'Cargo capacity (kg)', ship.capacityKg),
         integer('baseQuality', 'Base crew quality', ship.baseQuality, -10, 10),
     ];
-    const data = await ask(doc, 'Ship details', fields);
+    const data = await ask(host, 'Ship details', fields);
     if (!data) return null;
-    const detail = changedFields(fields, data);
+    const changed = fields.filter(
+        (spec) => String(spec.value) !== text(data, spec.name),
+    );
+    const detail = changedFields(changed, data);
     if (!detail) return null;
     return {
         scope: 'ship',
         watched: ['ship'],
         summary: 'Ship details updated',
         detail,
-        update: {
-            name: text(data, 'name', true),
-            'system.kind': text(data, 'kind', true),
-            'system.captain': text(data, 'captain'),
-            'system.capacityKg': quantityAt(data, fields, 'capacityKg'),
-            'system.baseQuality': quantityAt(data, fields, 'baseQuality'),
-        },
+        update: Object.fromEntries(
+            changed.map((spec) => [
+                spec.name === 'name' ? 'name' : `system.${spec.name}`,
+                spec.kind
+                    ? number(data, spec)
+                    : text(data, spec.name, spec.isRequired),
+            ]),
+        ),
     };
+}
+
+async function confirmLoadChange(
+    host: ShipApplication,
+    ship: ShipState,
+    result: ShipState,
+    detail: string,
+): Promise<string | null> {
+    validateLoad(ship, result);
+    const before = loadTotals(ship).total;
+    const after = loadTotals(result).total;
+    if (before === after) return detail;
+    const load = `Ship load: ${formatKg(before)} → ${formatKg(after)} kg`;
+    const choice = await waitForShipDialog(host, {
+        window: { title: 'Confirm load change' },
+        content: `<p>${load}</p>`,
+        modal: true,
+        buttons: [
+            { action: 'confirm', label: 'Yes', default: true },
+            { action: 'cancel', label: 'No' },
+        ],
+    });
+    if (choice !== 'confirm') return null;
+    return detail ? `${detail} · ${load}` : load;
+}
+
+export async function editShipSailors(
+    actor: foundry.documents.Actor,
+    host: ShipApplication,
+): Promise<ShipChange | null> {
+    const ship = snapshotShip(actor);
+    const fields = [
+        integer('count', 'Sailors aboard', ship.sailors.count),
+        integer('incapacitated', 'Incapacitated', ship.sailors.incapacitated),
+    ];
+    const data = await ask(host, 'Sailors', fields);
+    if (!data) return null;
+    const changes = changedFields(fields, data);
+    if (!changes) return null;
+    const count = quantityAt(data, fields, 'count');
+    const incapacitated = quantityAt(data, fields, 'incapacitated');
+    if (incapacitated > count)
+        throw new Error(
+            'Incapacitated sailors cannot exceed the number aboard.',
+        );
+    const sailors = { count, incapacitated };
+    const detail = await confirmLoadChange(
+        host,
+        ship,
+        { ...ship, sailors },
+        changes,
+    );
+    return detail === null
+        ? null
+        : {
+              scope: 'crew',
+              watched: loadScopes,
+              summary: 'Updated sailor headcount',
+              detail,
+              update: { 'system.sailors': sailors },
+          };
+}
+
+function officerActorChoices(
+    shipId: string | null,
+    current: string,
+): FieldChoice[] {
+    const choices: FieldChoice[] = [];
+    for (const actor of game.actors) {
+        if (
+            actor.id &&
+            actor.id !== shipId &&
+            actor.testUserPermission(game.user, 'OBSERVER')
+        ) {
+            choices.push({ value: actor.id, label: actor.name ?? actor.id });
+        }
+    }
+    choices.sort((a, b) => a.label.localeCompare(b.label));
+    if (current && !choices.some(({ value }) => value === current))
+        choices.push({ value: current, label: 'Current link unavailable' });
+    choices.unshift({ value: '', label: 'No linked Actor' });
+    return choices;
 }
 
 export async function editShipRow(
     actor: foundry.documents.Actor,
-    doc: Document,
+    host: ShipApplication,
     section: ShipSection,
     rowId: string | undefined,
     isEditing: boolean,
@@ -262,99 +359,36 @@ export async function editShipRow(
     let detail: string;
     switch (section) {
         case 'components': {
+            if (!isEditing) return null;
             const row = ship.components.find((item) => item.id === rowId);
-            if (!isEditing && !row) return null;
+            const hasMass = !['hull', 'sails', 'helm'].includes(id);
             scope = 'ship';
-            title = isEditing ? 'Ship component' : `Update ${row?.name} HP`;
+            title = 'Ship component';
             const fields: EditorField[] = [
-                ...(isEditing
-                    ? [
-                          field('name', 'Component', row?.name ?? '', {
-                              isRequired: true,
-                          }),
-                      ]
-                    : []),
-                integer(
-                    'hp',
-                    'Current HP',
-                    row?.hp ?? 0,
-                    0,
-                    isEditing ? 1_000_000_000 : row?.maxHp,
-                ),
-                ...(isEditing
-                    ? [
-                          integer('maxHp', 'Maximum HP', row?.maxHp ?? 0),
-                          integer('ac', 'Armor Class', row?.ac ?? 0),
-                          integer('dt', 'Damage threshold', row?.dt ?? 0),
-                          ...(!['hull', 'sails', 'helm'].includes(id)
-                              ? [decimal('kg', 'Cargo mass (kg)', row?.kg ?? 0)]
-                              : []),
-                      ]
+                field('name', 'Component', row?.name ?? '', {
+                    isRequired: true,
+                }),
+                integer('maxHp', 'Maximum HP', row?.maxHp ?? 0),
+                integer('ac', 'Armor Class', row?.ac ?? 0),
+                integer('dt', 'Damage threshold', row?.dt ?? 0),
+                ...(hasMass
+                    ? [decimal('kg', 'Cargo mass (kg)', row?.kg ?? 0)]
                     : []),
             ];
-            const data = await ask(doc, title, fields);
+            const data = await ask(host, title, fields);
             if (!data) return null;
-            const hp = quantityAt(data, fields, 'hp');
-            const maxHp = isEditing
-                ? quantityAt(data, fields, 'maxHp')
-                : (row?.maxHp ?? 0);
-            if (hp > maxHp)
-                throw new Error('Current HP cannot exceed maximum HP.');
-            name = isEditing ? text(data, 'name', true) : (row?.name ?? '');
+            name = text(data, 'name', true);
+            const maxHp = quantityAt(data, fields, 'maxHp');
             const next = {
                 id,
                 name,
-                hp,
+                hp: Math.min(row?.hp ?? 0, maxHp),
                 maxHp,
-                ac: isEditing ? quantityAt(data, fields, 'ac') : (row?.ac ?? 0),
-                dt: isEditing ? quantityAt(data, fields, 'dt') : (row?.dt ?? 0),
-                kg:
-                    isEditing && !['hull', 'sails', 'helm'].includes(id)
-                        ? quantityAt(data, fields, 'kg')
-                        : (row?.kg ?? 0),
+                ac: quantityAt(data, fields, 'ac'),
+                dt: quantityAt(data, fields, 'dt'),
+                kg: hasMass ? quantityAt(data, fields, 'kg') : (row?.kg ?? 0),
             };
             result = { ...ship, components: applyRow(ship.components, next) };
-            detail = changedFields(fields, data);
-            break;
-        }
-        case 'sailors': {
-            const row = ship.sailors.find((item) => item.id === rowId);
-            title = 'Sailor group';
-            const fields = [
-                field('name', 'Group name', row?.name ?? 'Sailors', {
-                    isRequired: true,
-                }),
-                integer('count', 'Sailors aboard', row?.count ?? 1, 1),
-                integer(
-                    'incapacitated',
-                    'Incapacitated',
-                    row?.incapacitated ?? 0,
-                ),
-                decimal(
-                    'kgPerSailor',
-                    'Mass per sailor (kg)',
-                    row?.kgPerSailor ?? 100,
-                ),
-            ];
-            const data = await ask(doc, title, fields);
-            if (!data) return null;
-            name = text(data, 'name', true);
-            const count = quantityAt(data, fields, 'count');
-            const incapacitated = quantityAt(data, fields, 'incapacitated');
-            if (incapacitated > count)
-                throw new Error(
-                    'Incapacitated sailors cannot exceed the group size.',
-                );
-            result = {
-                ...ship,
-                sailors: applyRow(ship.sailors, {
-                    id,
-                    name,
-                    count,
-                    incapacitated,
-                    kgPerSailor: quantityAt(data, fields, 'kgPerSailor'),
-                }),
-            };
             detail = changedFields(fields, data);
             break;
         }
@@ -362,12 +396,11 @@ export async function editShipRow(
             const row = ship.officers.find((item) => item.id === rowId);
             title = 'Officer or specialist';
             const fields = [
-                field('name', 'Name', row?.name ?? '', { isRequired: true }),
-                field(
-                    'actorId',
-                    'Linked Actor UUID or ID (optional)',
-                    row?.actorId ?? '',
-                ),
+                field('name', 'Name', row?.name ?? ''),
+                field('actorId', 'Linked Actor', row?.actorId ?? '', {
+                    kind: 'select',
+                    choices: officerActorChoices(actor.id, row?.actorId ?? ''),
+                }),
                 field('role', 'Ship role', row?.role ?? ''),
                 field('specialty', 'Specialty', row?.specialty ?? ''),
                 field('stationId', 'Station led', row?.stationId ?? '', {
@@ -380,20 +413,23 @@ export async function editShipRow(
                         })),
                     ],
                 }),
-                decimal('kg', 'Person and gear (kg)', row?.kg ?? 0),
             ];
-            const data = await ask(doc, title, fields);
+            const data = await ask(host, title, fields);
             if (!data) return null;
-            name = text(data, 'name', true);
-            const actorId = text(data, 'actorId').replace(/^Actor\./, '');
+            const actorId = text(data, 'actorId');
+            const linked = actorId ? game.actors.get(actorId) : undefined;
             if (
                 actorId &&
                 actorId !== row?.actorId &&
-                (!game.actors.get(actorId) || actorId === actor.id)
+                (actorId === actor.id ||
+                    !linked?.testUserPermission(game.user, 'OBSERVER'))
             )
                 throw new Error(
-                    'Choose a different world Actor or leave the link blank.',
+                    'Choose an accessible world Actor or leave the link blank.',
                 );
+            name = text(data, 'name') || linked?.name || '';
+            if (!name)
+                throw new Error('Enter a name or choose a linked Actor.');
             if (
                 actorId &&
                 ship.officers.some(
@@ -424,7 +460,6 @@ export async function editShipRow(
                     role: text(data, 'role'),
                     specialty: text(data, 'specialty'),
                     stationId,
-                    kg: quantityAt(data, fields, 'kg'),
                 }),
             };
             detail = changedFields(fields, data);
@@ -451,17 +486,8 @@ export async function editShipRow(
                       ]
                     : []),
                 integer('assigned', 'Assigned now', row?.assigned ?? 0),
-                ...(isEditing
-                    ? [
-                          integer(
-                              'preset',
-                              'Battle Stations preset',
-                              row?.preset ?? 0,
-                          ),
-                      ]
-                    : []),
             ];
-            const data = await ask(doc, title, fields);
+            const data = await ask(host, title, fields);
             if (!data) return null;
             name = isEditing ? text(data, 'name', true) : (row?.name ?? '');
             const stations = applyRow(ship.stations, {
@@ -471,9 +497,6 @@ export async function editShipRow(
                 required: isEditing
                     ? quantityAt(data, fields, 'required')
                     : (row?.required ?? 0),
-                preset: isEditing
-                    ? quantityAt(data, fields, 'preset')
-                    : (row?.preset ?? 0),
             });
             if (
                 stations.find((station) => station.id === id)?.assigned !==
@@ -504,7 +527,7 @@ export async function editShipRow(
                 decimal('kgPerUnit', 'Mass per unit (kg)', row?.kgPerUnit ?? 0),
                 field('note', 'Note', row?.note ?? ''),
             ];
-            const data = await ask(doc, title, fields);
+            const data = await ask(host, title, fields);
             if (!data) return null;
             name = text(data, 'name', true);
             const category = text(data, 'category', true);
@@ -539,7 +562,7 @@ export async function editShipRow(
                 ),
                 field('destination', 'Destination', row?.destination ?? ''),
             ];
-            const data = await ask(doc, title, fields);
+            const data = await ask(host, title, fields);
             if (!data) return null;
             name = text(data, 'name', true);
             result = {
@@ -558,20 +581,9 @@ export async function editShipRow(
     }
     if (rowId && !detail) return null;
     if (watched === loadScopes) {
-        validateLoad(ship, result);
-        const before = loadTotals(ship).total;
-        const after = loadTotals(result).total;
-        if (before !== after) {
-            const load = `Ship load: ${formatKg(before)} → ${formatKg(after)} kg`;
-            const isApproved = await foundry.applications.api.DialogV2.confirm({
-                window: { title: 'Confirm load change' },
-                content: `<p>${load}</p>`,
-                modal: true,
-                rejectClose: false,
-            });
-            if (!isApproved) return null;
-            detail = detail ? `${detail} · ${load}` : load;
-        }
+        const confirmed = await confirmLoadChange(host, ship, result, detail);
+        if (confirmed === null) return null;
+        detail = confirmed;
     }
     return {
         scope,
@@ -584,7 +596,7 @@ export async function editShipRow(
 
 export async function removeShipRow(
     actor: foundry.documents.Actor,
-    doc: Document,
+    host: ShipApplication,
     section: ShipSection,
     id: string,
 ): Promise<ShipChange | null> {
@@ -615,7 +627,7 @@ export async function removeShipRow(
         before !== after
             ? `Ship load: ${formatKg(before)} → ${formatKg(after)} kg`
             : undefined;
-    const data = await ask(doc, `Remove ${row.name}`, fields, load);
+    const data = await ask(host, `Remove ${row.name}`, fields, load);
     if (!data) return null;
     const detail = [text(data, 'reason', true), load]
         .filter(Boolean)
@@ -629,8 +641,10 @@ export async function removeShipRow(
     };
 }
 
-export async function addShipNote(doc: Document): Promise<ShipChange | null> {
-    const data = await ask(doc, 'Add a public note', [
+export async function addShipNote(
+    host: ShipApplication,
+): Promise<ShipChange | null> {
+    const data = await ask(host, 'Add a public note', [
         field('title', 'Title', '', { isRequired: true }),
         field('note', 'Note', '', { isRequired: true }),
     ]);
@@ -641,41 +655,6 @@ export async function addShipNote(doc: Document): Promise<ShipChange | null> {
               summary: text(data, 'title', true),
               detail: text(data, 'note', true),
               update: {},
-          }
-        : null;
-}
-
-export async function useBattleStations(
-    ship: ShipState,
-): Promise<ShipChange | null> {
-    const stations = ship.stations.map((station) => ({
-        ...station,
-        assigned: station.preset,
-    }));
-    validateAssignments(ship, stations);
-    const detail = stations
-        .flatMap((station, i) => {
-            const before = ship.stations[i]?.assigned;
-            return station.assigned === before
-                ? []
-                : [`${station.name}: ${before} → ${station.assigned}`];
-        })
-        .join(' · ');
-    if (!detail) return null;
-    const isApproved = await foundry.applications.api.DialogV2.confirm({
-        window: { title: 'Apply Battle Stations?' },
-        modal: true,
-        rejectClose: false,
-        content:
-            'This replaces current sailor assignments with the saved preset.',
-    });
-    return isApproved
-        ? {
-              scope: 'crew',
-              watched: crewScopes,
-              summary: 'Applied Battle Stations',
-              detail,
-              update: { 'system.stations': stations },
           }
         : null;
 }

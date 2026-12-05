@@ -1,7 +1,7 @@
 export type ShipView = 'overview' | 'crew' | 'cargo' | 'log';
 export type ShipScope = 'ship' | 'crew' | 'cargo' | 'note';
 export type ShipSection =
-    'components' | 'sailors' | 'officers' | 'stations' | 'cargo' | 'passengers';
+    'components' | 'officers' | 'stations' | 'cargo' | 'passengers';
 
 export interface ShipComponent {
     id: string;
@@ -13,12 +13,9 @@ export interface ShipComponent {
     kg: number;
 }
 
-export interface SailorGroup {
-    id: string;
-    name: string;
+export interface SailorRoster {
     count: number;
     incapacitated: number;
-    kgPerSailor: number;
 }
 
 export interface ShipOfficer {
@@ -28,7 +25,6 @@ export interface ShipOfficer {
     role: string;
     specialty: string;
     stationId: string;
-    kg: number;
 }
 
 export interface ShipStation {
@@ -36,7 +32,6 @@ export interface ShipStation {
     name: string;
     required: number;
     assigned: number;
-    preset: number;
 }
 
 export interface ShipCargo {
@@ -70,10 +65,13 @@ export interface ShipReceipt {
 export interface ShipState {
     kind: string;
     captain: string;
+    lengthFt: number;
+    beamFt: number;
+    heightFt: number;
     capacityKg: number;
     baseQuality: number;
     components: ShipComponent[];
-    sailors: SailorGroup[];
+    sailors: SailorRoster;
     officers: ShipOfficer[];
     stations: ShipStation[];
     cargo: ShipCargo[];
@@ -106,3 +104,6 @@ export interface EditorField {
     isRequired?: boolean;
     choices?: readonly FieldChoice[];
 }
+export type ShipApplication = InstanceType<
+    typeof foundry.applications.api.ApplicationV2
+>;

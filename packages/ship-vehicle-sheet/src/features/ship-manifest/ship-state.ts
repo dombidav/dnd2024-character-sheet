@@ -20,6 +20,19 @@ const date = new Intl.DateTimeFormat(undefined, {
     timeStyle: 'short',
 });
 
+export const shipHpDraft = /^[+-]?\d*$/;
+
+export function resolveShipHp(
+    value: string,
+    hp: number,
+    maxHp: number,
+): number {
+    if (!/^[+-]?\d+$/.test(value)) return hp;
+    const amount = Number(value);
+    const next = value[0] === '+' || value[0] === '-' ? hp + amount : amount;
+    return Math.max(0, Math.min(maxHp, next));
+}
+
 export function formatKg(value: number): string {
     return kilograms.format(value);
 }
@@ -29,14 +42,9 @@ export function formatDate(value: number): string {
 }
 
 export function crewTotals(ship: ShipState) {
-    let active = 0;
-    let incapacitated = 0;
+    const { count, incapacitated } = ship.sailors;
+    const active = count - incapacitated;
     let assigned = 0;
-    for (const group of ship.sailors) {
-        const unavailable = Math.min(group.count, group.incapacitated);
-        active += group.count - unavailable;
-        incapacitated += unavailable;
-    }
     for (const station of ship.stations) assigned += station.assigned;
     return {
         active,
@@ -49,15 +57,10 @@ export function crewTotals(ship: ShipState) {
 
 export function loadTotals(ship: ShipState) {
     let goods = 0;
-    let people = 0;
+    let people = ship.sailors.count * 100 + ship.officers.length * 150;
     let mounted = 0;
-    let aboard = ship.officers.length;
+    let aboard = ship.sailors.count + ship.officers.length;
     for (const row of ship.cargo) goods += row.quantity * row.kgPerUnit;
-    for (const row of ship.sailors) {
-        people += row.count * row.kgPerSailor;
-        aboard += row.count;
-    }
-    for (const row of ship.officers) people += row.kg;
     for (const row of ship.passengers) {
         people += row.kgTotal;
         aboard += row.count;

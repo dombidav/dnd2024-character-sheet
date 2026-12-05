@@ -1,5 +1,11 @@
 <header class="ship-masthead">
+    {{#if canEditShip}}
+    <button type="button" class="ship-portrait-button" data-action="shipImage" aria-label="Change portrait or token image">
+        <img class="ship-portrait" src="{{image}}" alt="" width="58" height="58">
+    </button>
+    {{else}}
     {{#if image}}<img class="ship-portrait" src="{{image}}" alt="" width="58" height="58">{{/if}}
+    {{/if}}
     <div class="ship-identity">
         <h1>{{name}}</h1>
         <p>{{kind}}{{#if captain}} · Captain {{captain}}{{/if}}</p>

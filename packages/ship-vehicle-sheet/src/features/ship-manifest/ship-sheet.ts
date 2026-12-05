@@ -1,15 +1,18 @@
 import { type ApplicationRenderContext } from '@client/applications/_types.mjs';
 import { type HandlebarsRenderOptions } from '@client/applications/api/handlebars-application.mjs';
+import { type FilePickerConfiguration } from '@client/applications/apps/file-picker.mjs';
 import { MODULE_ID } from '../../module-id.ts';
 import { commitShipChange, readReceipts } from './ship-commit.ts';
+import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
     addShipNote,
     editShipDetails,
     editShipRow,
+    editShipSailors,
     isShipSection,
     removeShipRow,
-    useBattleStations,
 } from './ship-editor.ts';
+import { attachShipHpInput } from './ship-hp-input.ts';
 import { getShipState, SHIP_SUBTYPE } from './ship-model.ts';
 import {
     CARGO_CATEGORIES,
@@ -18,6 +21,7 @@ import {
     formatKg,
     loadTotals,
     logPage,
+    resolveShipHp,
     stationContext,
 } from './ship-state.ts';
 import {
@@ -90,6 +94,7 @@ export function registerShipSheet(): void {
                 shipEdit: ShipManifestSheet.#edit,
                 shipRemove: ShipManifestSheet.#remove,
                 shipActor: ShipManifestSheet.#openActor,
+                shipImage: ShipManifestSheet.#chooseImage,
                 shipFilter: ShipManifestSheet.#filter,
                 shipClear: ShipManifestSheet.#clear,
                 shipPage: ShipManifestSheet.#page,
@@ -106,9 +111,14 @@ export function registerShipSheet(): void {
         #isEditing = false;
         #isDark: boolean | undefined;
         #isBusy = false;
+        #pendingHp: Promise<void> | undefined;
         #cargoFilter = { text: '', category: '' };
         #logFilter = { text: '', scope: '', user: '', since: '', until: '' };
         #logPageIndex = 0;
+
+        override get title(): string {
+            return 'Ship Manifest';
+        }
 
         protected override async _preparePartContext(
             id: string,
@@ -154,6 +164,9 @@ export function registerShipSheet(): void {
                     ...common,
                     ...summary,
                     isOverview: true,
+                    lengthFt: ship.lengthFt,
+                    beamFt: ship.beamFt,
+                    heightFt: ship.heightFt,
                     components: ship.components.map((row) => ({
                         ...row,
                         canRemove: !['hull', 'sails', 'helm'].includes(row.id),
@@ -176,10 +189,7 @@ export function registerShipSheet(): void {
                     ...common,
                     crew,
                     isCrew: true,
-                    sailors: ship.sailors.map((row) => ({
-                        ...row,
-                        active: row.count - row.incapacitated,
-                    })),
+                    sailors: ship.sailors,
                     officers: ship.officers.map((row) => {
                         const actor = row.actorId
                             ? game.actors.get(row.actorId)
@@ -257,6 +267,25 @@ export function registerShipSheet(): void {
             );
         }
 
+        protected override _attachPartListeners(
+            id: string,
+            element: HTMLElement,
+            options: HandlebarsRenderOptions,
+        ): void {
+            super._attachPartListeners(id, element, options);
+            if (
+                id !== 'body' ||
+                this.#view !== 'overview' ||
+                !this.#canEditShip
+            )
+                return;
+            const panel = element.querySelector<HTMLElement>('.ship-condition');
+            if (panel)
+                attachShipHpInput(panel, (input, component, value) =>
+                    this.#queueHp(input, component, value),
+                );
+        }
+
         get #darkTheme(): boolean {
             return (
                 this.#isDark ??
@@ -278,8 +307,9 @@ export function registerShipSheet(): void {
         async #save(prepare: () => Promise<ShipChange | null>) {
             if (!this.#canEditShip || this.#isBusy) return;
             this.#isBusy = true;
-            const revisions = { ...getShipState(this.actor).revisions };
             try {
+                if (this.#pendingHp) await this.#pendingHp;
+                const revisions = { ...getShipState(this.actor).revisions };
                 const change = await prepare();
                 if (change && this.rendered && this.#canEditShip) {
                     await commitShipChange(
@@ -298,6 +328,53 @@ export function registerShipSheet(): void {
             } finally {
                 this.#isBusy = false;
             }
+        }
+
+        #queueHp(input: HTMLInputElement, id: string, value: string) {
+            const update = async () => {
+                if (!this.#canEditShip) return;
+                const ship = getShipState(this.actor);
+                const row = ship.components.find(
+                    (component) => component.id === id,
+                );
+                if (!row) return;
+                const hp = resolveShipHp(value, row.hp, row.maxHp);
+                if (hp === row.hp) return;
+                try {
+                    await commitShipChange(
+                        this.actor,
+                        ship.revisions,
+                        {
+                            scope: 'ship',
+                            watched: ['ship'],
+                            summary: `Updated ${row.name} HP`,
+                            detail: `${row.hp} → ${hp} / ${row.maxHp} HP`,
+                            update: {
+                                'system.components': ship.components.map(
+                                    (component) =>
+                                        component.id === id
+                                            ? { ...component, hp }
+                                            : component,
+                                ),
+                            },
+                        },
+                        foundry.utils.randomID(),
+                    );
+                    if (input.ownerDocument.activeElement !== input)
+                        input.value = String(hp);
+                } catch (error) {
+                    ui.notifications?.warn(
+                        error instanceof Error
+                            ? error.message
+                            : 'HP could not be saved.',
+                    );
+                }
+            };
+            const pending = this.#pendingHp?.then(update) ?? update();
+            this.#pendingHp = pending;
+            void pending.finally(() => {
+                if (this.#pendingHp === pending) this.#pendingHp = undefined;
+            });
         }
 
         static #selectView(
@@ -330,20 +407,60 @@ export function registerShipSheet(): void {
             target: HTMLElement,
         ) {
             const { kind, section, row } = target.dataset;
-            const doc = this.element.ownerDocument;
             if (kind === 'details' && this.#isEditing)
-                return this.#save(() => editShipDetails(this.actor, doc));
-            if (kind === 'note') return this.#save(() => addShipNote(doc));
-            if (kind === 'battle')
-                return this.#save(() =>
-                    useBattleStations(getShipState(this.actor)),
-                );
+                return this.#save(() => editShipDetails(this.actor, this));
+            if (kind === 'note') return this.#save(() => addShipNote(this));
+            if (kind === 'sailors')
+                return this.#save(() => editShipSailors(this.actor, this));
             if (!isShipSection(section)) return;
-            if (section === 'components' || section === 'stations') {
-                if (!row && !this.#isEditing) return;
-            }
+            if (
+                !this.#isEditing &&
+                (section === 'components' || (section === 'stations' && !row))
+            )
+                return;
             return this.#save(() =>
-                editShipRow(this.actor, doc, section, row, this.#isEditing),
+                editShipRow(this.actor, this, section, row, this.#isEditing),
+            );
+        }
+
+        static async #chooseImage(this: ShipManifestSheet) {
+            if (!this.#canEditShip) return;
+            const choice = await waitForShipDialog(this, {
+                window: { title: 'Ship artwork' },
+                modal: true,
+                content: '<p>Choose which image to change.</p>',
+                buttons: [
+                    { action: 'portrait', label: 'Portrait', default: true },
+                    { action: 'token', label: 'Token image' },
+                ],
+            });
+            if (!this.rendered || (choice !== 'portrait' && choice !== 'token'))
+                return;
+            const isTokenImage = choice === 'token';
+            const key = isTokenImage ? 'prototypeToken.texture.src' : 'img';
+            const actor = this.actor;
+            const pickerOptions: Partial<FilePickerConfiguration> = {
+                current:
+                    (isTokenImage
+                        ? actor.prototypeToken.texture.src
+                        : actor.img) ?? '',
+                type: isTokenImage ? 'imagevideo' : 'image',
+                callback: (image: string) =>
+                    this.#save(async () => ({
+                        scope: 'ship',
+                        watched: ['ship'],
+                        summary: isTokenImage
+                            ? 'Updated token image'
+                            : 'Updated portrait',
+                        detail: image,
+                        update: { [key]: image },
+                    })),
+            };
+            await renderShipChild(
+                this,
+                new foundry.applications.apps.FilePicker.implementation(
+                    pickerOptions as FilePickerConfiguration,
+                ),
             );
         }
 
@@ -355,12 +472,7 @@ export function registerShipSheet(): void {
             const { section, row } = target.dataset;
             if (!this.#isEditing || !isShipSection(section) || !row) return;
             return this.#save(() =>
-                removeShipRow(
-                    this.actor,
-                    this.element.ownerDocument,
-                    section,
-                    row,
-                ),
+                removeShipRow(this.actor, this, section, row),
             );
         }
 

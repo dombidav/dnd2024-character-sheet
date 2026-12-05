@@ -1,7 +1,25 @@
 import { MODULE_ID } from '../../module-id.ts';
-import { type ShipState } from './ship.types.js';
+import { type SailorRoster, type ShipState } from './ship.types.js';
 
 export const SHIP_SUBTYPE = `${MODULE_ID}.ship`;
+
+export function migrateSailorRoster(source: Record<string, unknown>): void {
+    if (!Array.isArray(source.sailors)) return;
+    const roster: SailorRoster = { count: 0, incapacitated: 0 };
+    for (const group of source.sailors as unknown[]) {
+        if (
+            !group ||
+            typeof group !== 'object' ||
+            !('count' in group) ||
+            typeof group.count !== 'number'
+        )
+            continue;
+        roster.count += group.count;
+        if ('incapacitated' in group && typeof group.incapacitated === 'number')
+            roster.incapacitated += Math.min(group.count, group.incapacitated);
+    }
+    source.sailors = roster;
+}
 
 export function registerShipModel(): void {
     const { ArrayField, NumberField, ObjectField, SchemaField, StringField } =
@@ -41,6 +59,11 @@ export function registerShipModel(): void {
             return shipSchema();
         }
 
+        static override migrateData(source: Record<string, unknown>) {
+            migrateSailorRoster(source);
+            return super.migrateData(source);
+        }
+
         // D&D5e writes levels here during Active Effect preparation.
         conditions: Record<string, number> = {};
 
@@ -61,6 +84,9 @@ export function registerShipModel(): void {
             }),
             kind: text('Sailing ship'),
             captain: text(),
+            lengthFt: quantity(),
+            beamFt: quantity(),
+            heightFt: quantity(),
             capacityKg: quantity(),
             baseQuality: quantity(0, true, -10, 10),
             components: new ArrayField(
@@ -105,15 +131,10 @@ export function registerShipModel(): void {
                     ],
                 },
             ),
-            sailors: new ArrayField(
-                new SchemaField({
-                    id: text(),
-                    name: text(),
-                    count: quantity(1, true),
-                    incapacitated: quantity(0, true),
-                    kgPerSailor: quantity(100),
-                }),
-            ),
+            sailors: new SchemaField({
+                count: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
+                incapacitated: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
+            }),
             officers: new ArrayField(
                 new SchemaField({
                     id: text(),
@@ -122,7 +143,6 @@ export function registerShipModel(): void {
                     role: text(),
                     specialty: text(),
                     stationId: text(),
-                    kg: quantity(),
                 }),
             ),
             stations: new ArrayField(
@@ -131,7 +151,6 @@ export function registerShipModel(): void {
                     name: text(),
                     required: quantity(0, true),
                     assigned: quantity(0, true),
-                    preset: quantity(0, true),
                 }),
                 {
                     initial: [
@@ -140,14 +159,12 @@ export function registerShipModel(): void {
                             name: 'Sails',
                             required: 6,
                             assigned: 0,
-                            preset: 0,
                         },
                         {
                             id: 'helm',
                             name: 'Helm',
                             required: 2,
                             assigned: 0,
-                            preset: 0,
                         },
                     ],
                 },

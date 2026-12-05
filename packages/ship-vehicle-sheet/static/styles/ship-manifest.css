@@ -101,6 +101,37 @@
     object-fit: cover;
 }
 
+.ship-manifest button.ship-portrait-button {
+    display: grid;
+    flex: none;
+    padding: 0;
+}
+
+.ship-manifest .ship-portrait-button img {
+    border: 0;
+}
+
+.ship-manifest input.ship-hp {
+    width: 7ch;
+    padding-inline: 0.3rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.ship-manifest .ship-dimensions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+}
+
+.ship-manifest .ship-dimensions dt {
+    color: var(--ship-quiet);
+}
+
+.ship-manifest .ship-dimensions dd {
+    margin: 0;
+}
+
 .ship-manifest .ship-identity {
     min-width: 0;
     flex: 1;

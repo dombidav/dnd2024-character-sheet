@@ -1,13 +1,8 @@
 <div class="ship-body">
     {{#if isOverview}}
-    <div class="ship-heading">
-        <h2>Overview</h2>
-        {{#if isEditing}}
-        <button type="button" data-action="shipEdit" data-kind="details">Ship details</button>
-        {{/if}}
-    </div>
+    <h2>Overview</h2>
     <div class="ship-columns">
-        <section class="ship-panel">
+        <section class="ship-panel ship-condition">
             <div class="ship-heading">
                 <h3>Ship condition</h3>
                 {{#if isEditing}}<button type="button" data-action="shipEdit" data-section="components">Add component</button>{{/if}}
@@ -17,9 +12,9 @@
                 <div class="ship-heading">
                     <strong>{{name}}</strong>
                     <div class="ship-row-actions">
-                        {{#if @root.canEditShip}}
+                        {{#if @root.isEditing}}
                         <button type="button" data-action="shipEdit" data-section="components" data-row="{{id}}">
-                            {{#if @root.isEditing}}Edit{{else}}Set HP{{/if}}
+                            Edit
                         </button>
                         {{/if}}
                         {{#if @root.isEditing}}{{#if canRemove}}
@@ -29,8 +24,11 @@
                         {{/if}}{{/if}}
                     </div>
                 </div>
+                <div class="ship-stat-line">
+                    <span><input type="text" class="ship-hp" data-ship-hp="{{id}}" value="{{hp}}" aria-label="{{name}} current HP" autocomplete="off" {{#unless @root.canEditShip}}readonly{{/unless}}> / {{maxHp}} HP</span>
+                    <span>AC {{ac}}</span><span>DT {{dt}}</span>
+                </div>
                 {{#if hasMax}}
-                <div class="ship-stat-line"><span><strong>{{hp}}</strong> / {{maxHp}} HP</span><span>AC {{ac}}</span><span>DT {{dt}}</span></div>
                 <progress value="{{hp}}" max="{{maxHp}}" aria-label="{{name}} hit points"></progress>
                 {{else}}
                 <p class="ship-muted">Set maximum HP in Edit.</p>
@@ -41,6 +39,17 @@
             {{/each}}
         </section>
         <div class="ship-stack">
+            <section class="ship-panel">
+                <div class="ship-heading">
+                    <h3>Ship details</h3>
+                    {{#if isEditing}}<button type="button" data-action="shipEdit" data-kind="details" aria-label="Edit ship details">Edit</button>{{/if}}
+                </div>
+                <dl class="ship-dimensions">
+                    <div><dt>Length</dt><dd>{{#if lengthFt}}{{lengthFt}} ft{{else}}—{{/if}}</dd></div>
+                    <div><dt>Beam</dt><dd>{{#if beamFt}}{{beamFt}} ft{{else}}—{{/if}}</dd></div>
+                    <div><dt>Height</dt><dd>{{#if heightFt}}{{heightFt}} ft{{else}}—{{/if}}</dd></div>
+                </dl>
+            </section>
             <section class="ship-panel">
                 <div class="ship-heading">
                     <h3>Crew & stations</h3><button type="button" data-action="shipView" data-view="crew">Crew</button>
@@ -79,28 +88,14 @@
     {{/if}}
 
     {{#if isCrew}}
-    <div class="ship-heading"><h2>Crew</h2>
-        {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="battle" {{#unless stations.length}}disabled{{/unless}}>Apply Battle Stations</button>{{/if}}
-    </div>
+    <h2>Crew</h2>
     <p class="ship-inline-summary"><strong>{{crew.active}} active</strong> · {{crew.assigned}} assigned · {{crew.free}} free · {{crew.incapacitated}} incapacitated</p>
     {{#if crew.isOverAssigned}}<p class="ship-alert">Release assignments to bring the crew back within its active headcount.</p>{{/if}}
     <section class="ship-panel">
-        <div class="ship-heading"><h3>Sailor groups</h3>
-            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="sailors">Add group</button>{{/if}}
+        <div class="ship-heading"><h3>Sailors</h3>
+            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="sailors">Edit headcount</button>{{/if}}
         </div>
-        <ul class="ship-rows">
-            {{#each sailors}}
-            <li>
-                <div><strong>{{name}}</strong><small>{{active}} active / {{count}} aboard · {{incapacitated}} incapacitated</small></div>
-                <div class="ship-row-actions">
-                    {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="sailors" data-row="{{id}}">Edit</button>{{/if}}
-                    {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="sailors" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}
-                </div>
-            </li>
-            {{else}}
-            <li class="ship-muted">No sailors recorded.</li>
-            {{/each}}
-        </ul>
+        <p>{{sailors.count}} aboard</p>
     </section>
     <section class="ship-panel">
         <div class="ship-heading"><h3>Officers & specialists</h3>
@@ -128,7 +123,7 @@
         <ul class="ship-rows">
             {{#each stations}}
             <li>
-                <div><strong>{{name}}</strong><small>{{assigned}} / {{required}} sailors · {{status}}{{#if lead}} · {{lead}}{{/if}}{{#if @root.isEditing}} · Preset {{preset}}{{/if}}</small></div>
+                <div><strong>{{name}}</strong><small>{{assigned}} / {{required}} sailors · {{status}}{{#if lead}} · {{lead}}{{/if}}</small></div>
                 <div class="ship-row-actions">
                     {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="stations" data-row="{{id}}">{{#if @root.isEditing}}Edit{{else}}Assign{{/if}}</button>{{/if}}
                     {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="stations" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}

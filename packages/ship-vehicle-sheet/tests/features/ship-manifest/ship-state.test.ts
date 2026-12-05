@@ -3,11 +3,14 @@ import {
     crewTotals,
     loadTotals,
     logPage,
+    resolveShipHp,
+    shipHpDraft,
     stationContext,
     validateAssignments,
     validateLoad,
 } from '../../../src/features/ship-manifest/ship-state.ts';
 import { hasMatchingRevisions } from '../../../src/features/ship-manifest/ship-commit.ts';
+import { migrateSailorRoster } from '../../../src/features/ship-manifest/ship-model.ts';
 import {
     type ShipReceipt,
     type ShipState,
@@ -17,6 +20,9 @@ function shipFixture(): ShipState {
     return {
         kind: 'Sailing ship',
         captain: 'Captain',
+        lengthFt: 60,
+        beamFt: 20,
+        heightFt: 15,
         capacityKg: 4_000,
         baseQuality: 3,
         components: [
@@ -39,15 +45,7 @@ function shipFixture(): ShipState {
                 kg: 150,
             },
         ],
-        sailors: [
-            {
-                id: 'group',
-                name: 'Sailors',
-                count: 20,
-                incapacitated: 2,
-                kgPerSailor: 100,
-            },
-        ],
+        sailors: { count: 20, incapacitated: 2 },
         officers: [
             {
                 id: 'mate',
@@ -56,12 +54,9 @@ function shipFixture(): ShipState {
                 role: 'Officer',
                 specialty: 'Engineer',
                 stationId: 'sails',
-                kg: 100,
             },
         ],
-        stations: [
-            { id: 'sails', name: 'Sails', assigned: 6, required: 6, preset: 6 },
-        ],
+        stations: [{ id: 'sails', name: 'Sails', assigned: 6, required: 6 }],
         cargo: [
             {
                 id: 'food',
@@ -97,9 +92,9 @@ describe('ship manifest totals', () => {
             free: 12,
         });
         expect(loadTotals(ship)).toMatchObject({
-            total: 2950,
+            total: 3000,
             aboard: 26,
-            people: 2600,
+            people: 2650,
             mounted: 150,
             goods: 200,
         });
@@ -120,7 +115,7 @@ describe('ship manifest totals', () => {
         const ship = {
             ...shipFixture(),
             capacityKg: 1_000,
-            sailors: [],
+            sailors: { count: 0, incapacitated: 0 },
             officers: [],
             components: [],
             passengers: [],
@@ -143,6 +138,66 @@ describe('ship manifest totals', () => {
         expect(() =>
             validateLoad(withLoad(1600), withLoad(1550)),
         ).not.toThrow();
+    });
+});
+
+describe('ship sailor migration', () => {
+    it('combines old groups without changing saved assignments or migrating twice', () => {
+        const stations = [{ id: 'sails', assigned: 4, preset: 5 }];
+        const source = {
+            sailors: [
+                {
+                    name: 'First crew',
+                    count: 6,
+                    incapacitated: 2,
+                    kgPerSailor: 80,
+                },
+                {
+                    name: 'Second crew',
+                    count: 4,
+                    incapacitated: 1,
+                    kgPerSailor: 120,
+                },
+            ],
+            stations,
+        };
+        migrateSailorRoster(source);
+        migrateSailorRoster(source);
+        expect(source.sailors).toEqual({ count: 10, incapacitated: 3 });
+        expect(source.stations[0]?.assigned).toBe(4);
+    });
+});
+
+describe('ship component HP', () => {
+    it.each([
+        ['25', 25],
+        ['+5', 45],
+        ['-18', 22],
+        ['99999999999', 100],
+        ['+61', 100],
+        ['-41', 0],
+        ['0', 0],
+        ['+', 40],
+        ['-', 40],
+        ['', 40],
+        ['2.5', 40],
+        ['1+2', 40],
+        [' 9', 40],
+    ])('resolves %j against 40 / 100 HP', (value, expected) => {
+        expect(resolveShipHp(value, 40, 100)).toBe(expected);
+    });
+
+    it('allows only digits and a single initial sign in drafts', () => {
+        expect(
+            ['', '+', '-', '+10', '-40', '0'].every((value) =>
+                shipHpDraft.test(value),
+            ),
+        ).toBe(true);
+        expect(
+            ['+-', '1+', '2e3', '--5', '7.5'].some((value) =>
+                shipHpDraft.test(value),
+            ),
+        ).toBe(false);
     });
 });
 
