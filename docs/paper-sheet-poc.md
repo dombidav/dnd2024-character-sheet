@@ -22,7 +22,7 @@ PoC 1.1 adds direct spell preparation, compendium and original item acquisition,
 
 ## Install and test
 
-Build with `npm run build`. Install the contents of `dist/module` into `Data/modules/paper-character-sheet` on a Foundry host. Confirm that `module.json` sits at that path's root. Enable the module in a test world. Paper registers as the default for character actors. An existing explicit world default can be changed through **Sheet Configuration**.
+Build with `npm run build`. Install the contents of `dist/paper-character-sheet` into `Data/modules/paper-character-sheet` on a Foundry host. Confirm that `module.json` sits at that path's root. Enable the module in a test world. Paper registers as the default for character actors. An existing explicit world default can be changed through **Sheet Configuration**.
 
 | Test | Expected result |
 | --- | --- |

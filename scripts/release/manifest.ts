@@ -1,9 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import sourceManifest from '../../packages/module/static/module.json' with { type: 'json' };
-import { type ReleaseUrls } from './types.js';
+import { getReleaseModule } from './modules.ts';
+import { type ReleaseModule, type ReleaseUrls } from './types.js';
 
-export function createManifest(version: string, urls: ReleaseUrls = {}) {
+export function createManifest(
+    version: string,
+    urls: ReleaseUrls = {},
+    target: ReleaseModule = getReleaseModule(),
+) {
+    const sourceManifest = target.manifest;
     if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
         throw new Error(
             `Expected a stable semver version, received: ${version}`,
@@ -56,7 +61,11 @@ export function createManifest(version: string, urls: ReleaseUrls = {}) {
     return manifest;
 }
 
-export async function verifyManifest(directory: string, version: string) {
+export async function verifyManifest(
+    directory: string,
+    version: string,
+    target: ReleaseModule = getReleaseModule(),
+) {
     const manifest: unknown = JSON.parse(
         await readFile(resolve(directory, 'module.json'), 'utf8'),
     );
@@ -67,7 +76,7 @@ export async function verifyManifest(directory: string, version: string) {
         !('version' in manifest) ||
         manifest.version !== version ||
         !('id' in manifest) ||
-        manifest.id !== sourceManifest.id ||
+        manifest.id !== target.manifest.id ||
         !entry
     ) {
         throw new Error(

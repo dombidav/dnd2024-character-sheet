@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import sourceManifest from '../../../packages/module/static/module.json' with { type: 'json' };
+import sourceManifest from '../../../packages/paper-character-sheet/static/module.json' with { type: 'json' };
 import { createManifest } from '../manifest.ts';
+import { getReleaseModule, releaseModules } from '../modules.ts';
 
 describe('release manifest', () => {
+    it.each(releaseModules)(
+        'uses only the selected $key source manifest',
+        (target) => {
+            expect(createManifest('2.3.4', {}, target)).toEqual({
+                ...target.manifest,
+                version: '2.3.4',
+            });
+        },
+    );
+
+    it('rejects unknown targets instead of falling back to another module', () => {
+        expect(() => getReleaseModule('../module')).toThrow('Unknown module');
+    });
+
     it('uses the authoritative version without inventing release URLs', () => {
         const manifest = createManifest('2.3.4');
         expect(manifest.version).toBe('2.3.4');

@@ -56,7 +56,7 @@ Use the actual facade as the source of truth instead of duplicating its keys and
 
 ```ts
 import { type SettingsValuesOf, type SettingKeyOf } from '@template/foundry-core';
-import { type settings } from '../packages/module/src/settings.ts';
+import { type settings } from '../packages/paper-character-sheet/src/settings.ts';
 
 export type ModuleSettings = SettingsValuesOf<typeof settings>;
 export type ModuleSettingKey = SettingKeyOf<typeof settings>;

@@ -2,64 +2,79 @@
 
 [Wiki home](README.md) · [Getting started](getting-started.md) · [Development checks](development-and-testing.md)
 
+## Module targets
+
+The repository has three independently built/published modules:
+
+| CLI key / workspace directory | npm workspace | Output |
+| --- | --- | --- |
+| `paper-character-sheet` | `@template/paper-character-sheet` | `dist/paper-character-sheet` |
+| `ship-vehicle-sheet` | `@template/ship-vehicle-sheet` | `dist/ship-vehicle-sheet` |
+| `echoes-of-mystra-tweeks` | `@template/echoes-of-mystra-tweeks` | `dist/echoes-of-mystra-tweeks` |
+
+Every module owns its manifest and runtime ID. The [build-time catalog](../scripts/release/modules.ts) selects release metadata; runtime modules do not import the catalog or one another. Ship Manifest adds a Ship Actor subtype. EchoesOfMystraTweeks is an empty scaffold.
+
 ## Production build
 
 ```sh
 npm run check
 npm run build
+npm run build:ship-vehicle-sheet
+npm run test:ship-vehicle-sheet
 ```
 
-[The module's Vite configuration](../packages/module/vite.config.ts) builds `src/main.ts` into browser-compatible, minified native ES modules targeting ES2023. It copies distributable files from `packages/module/static` and generates the final manifest. Output is `dist/module`; there are no source maps, development server, HMR, or bundled Foundry runtime.
+`build` builds all three modules; `build:<module>` builds only the selected workspace. Each [Vite configuration](../packages/paper-character-sheet/vite.config.ts) uses the common [build helper](../scripts/build-module/build-module.ts) with its own root, source entry, static files, and output directory. Building one module never empties another module's output. No ZIP or version change occurs during ordinary builds.
 
-```text
-dist/module/
-├── module.json
-└── scripts/main-<hash>.js
-```
+Vite emits minified native ES2023 modules, content-hashed entry points, and generated `module.json`, without source maps or bundled Foundry runtime. Static assets come from that module's `static/`. Shared workspace source is tree-shaken. Empty module entry points contain no hooks, listeners, or library code. There is no development server, HMR, or watch build.
 
-Shared workspaces export TypeScript source, allowing Vite to remove unused functions and type-only imports. The current module consumes Foundry settings helpers, while D&D utilities and Lodash remain unused. `MODULE_ID` comes from the source manifest's named ID export; its bundle regression test checks that unrelated manifest metadata is excluded.
-
-This build/release workflow targets the shipped module package. Additional module packages require explicit build/output/release configuration; they are not automatically bundled into this module's ZIP.
+Copy `dist/<module>/` into `<Foundry user data>/Data/modules/<module-id>/` for manual installation. A distributable ZIP has the same files at its root, without an enclosing directory.
 
 ## Version ownership
 
 | Location | Role |
 | --- | --- |
-| Root `package.json` | Authoritative release version. |
-| Root `package-lock.json` | Updated root version metadata and locked dependencies. |
-| Workspace package versions | Private `0.0.0` linking metadata; remain unchanged during releases. |
-| Source `static/module.json` version | Placeholder `0.0.0`; replaced when generating output. |
-| Source manifest `id` | Authoritative module ID for runtime code, manifests, and archive names. |
+| Root `package.json` | Release version for Paper and Tweeks. |
+| Root `package-lock.json` | Root version metadata and dependency lock. |
+| Workspace versions | Private `0.0.0` linking metadata; unchanged by releases. |
+| Ship `static/module.json` version | Independent Ship release version. Begins at `0.0.1` and increases by patch only. |
+| Other source manifests | Placeholder `0.0.0`; replaced during builds. |
+| Each source manifest `id` | Authoritative ID for runtime namespaces, output manifests, and archive names. |
 
-Stable versions use `major.minor.patch` without prerelease labels or leading zeros. From `1.0.0`, a patch yields `1.0.1`, a minor yields `1.1.0`, and a major yields `2.0.0`.
+Versions are stable `major.minor.patch`, without leading zeros or prerelease labels. For example, Paper can be at `0.9.2` while Ship is at `0.0.1`. Packaging Ship next writes `0.0.2` to its manifest. The root version stays at `0.9.2`. Each release publishes only its selected module.
 
-## Create a release
+## Publish one module
 
-First configure Git author identity, initialize the repository if necessary, and commit or stash unrelated changes. The release requires an existing commit, the repository root as its Git root, and a clean working tree including untracked files.
+Commit all changes and configure Git author identity first. A release requires a clean working tree including untracked files, an existing commit, and this repository as its Git root.
 
-Run **one** command according to the intended increment:
+```sh
+npm run publish:paper-character-sheet
+npm run publish:ship-vehicle-sheet
+npm run publish:echoes-of-mystra-tweeks
+```
 
-| Command | Increment |
-| --- | --- |
-| `npm run release:patch` | Backward-compatible fix. |
-| `npm run release:minor` | Backward-compatible capability. |
-| `npm run release:major` | Breaking change. |
+Run only the command for the intended module. Each defaults to a patch increment. `npm run publish` and omitted module arguments default to Paper Character Sheet for compatibility. These private packages are not published to npm.
+
+For a different increment:
+
+```sh
+npm run release:patch -- ship-vehicle-sheet
+npm run release:minor -- paper-character-sheet
+npm run release:major -- echoes-of-mystra-tweeks
+```
 
 The [release script](../scripts/release/release.ts):
 
-1. Validates the Git root, clean tree, configured release branch/push remote, source manifest, current version, and intended archive/tag availability.
-2. Asks npm to calculate the next version in an isolated temporary package, leaving project metadata unchanged during preflight.
-3. Runs the full check and an initial production build, then verifies that the tree, HEAD, and selected branch have not changed.
-4. Runs `npm version --no-git-tag-version --ignore-scripts --workspaces=false` at the root, updating only root version metadata.
-5. Builds again, verifies the built manifest's version/ID/entry point, and creates the archive exclusively.
-6. Commits `package.json` and `package-lock.json`, then creates an annotated `v<version>` tag.
-7. Pushes the selected branch and optional release tag according to the root configuration, atomically when both are enabled.
+1. Resolves/validates the module before mutations, then checks Git root, cleanliness, branch/push policy, the module’s version, and target tag/archive availability. npm calculates the next version in an isolated temporary directory.
+2. Runs the whole repository's `check` and only the selected module's production build, then rechecks tree, HEAD, and branch.
+3. Increments the selected version. Ship updates its source manifest. Paper and Tweeks use `npm version --no-git-tag-version --ignore-scripts --workspaces=false`.
+4. Rebuilds the selected module, verifies the manifest version, ID, and entry point, then exclusively creates `releases/<module-id>-<version>.zip`.
+5. Commits the selected module’s version files, creates annotated `<module>-v<version>`, and pushes under the release configuration.
 
-Pushing the release tag triggers the GitHub publishing workflow below. The local release command pushes only the selected Git refs. `release:package` is unaffected by this configuration.
+The tag-triggered workflow publishes only the selected module. Other module builds, ZIPs, tags, and update channels are untouched. A legacy `v<version>` tag still selects Paper Character Sheet; new commands always create module-prefixed tags.
 
 ## Release configuration
 
-Edit [release.config.ts](../release.config.ts) and commit it before running a release. Omitted options use the shown defaults:
+Edit and commit [release.config.ts](../release.config.ts):
 
 ```ts
 import { type ReleaseConfig } from '../scripts/release/types.js';
@@ -70,121 +85,83 @@ export default {
 } satisfies ReleaseConfig;
 ```
 
-| Configuration | Branch check | Branch push | Tag push |
-| --- | --- | --- | --- |
-| Defaults / `branch: 'main'` | Must be main | main | Yes |
-| `branch: 'release'` | Must be release | release | Yes |
-| `branch: '*'` | Any attached branch | Current branch | Yes |
-| `branch: null` | None; detached HEAD is allowed | No | No, even if `shouldPushTag` is true |
-| Any non-null branch with `shouldPushTag: false` | As configured | Selected branch | No |
+| Configuration | Behavior |
+| --- | --- |
+| `branch: 'main'` (default) | Require/push main. Another literal requires/pushes that branch. |
+| `branch: '*'` | Allow/push the current attached branch. |
+| `branch: null` | Local-only: skip branch checks and all pushes, including tags. |
+| `shouldPushTag: true` (default) | Push this release's tag with its branch. |
+| `shouldPushTag: false` | Push only the branch; keep the annotated tag local. |
 
-`shouldPushTag` controls uploading the release tag, not creating it locally. Every successful local release still creates its annotated tag. With a null branch, all remote work is skipped; no configured remote is required. For non-null branches, detached HEAD, a wrong branch, or an unusable remote fails before versioning/building. The selected branch is checked again after validation and immediately before pushing, so changing branches during a release is rejected even in wildcard mode.
+Remote selection follows `branch.<name>.pushRemote`, `remote.pushDefault`, and `branch.<name>.remote`, then origin or the sole configured remote. An ambiguous/missing remote fails before version changes. Non-null branches require attached HEAD. Branch and tag are pushed atomically with explicit refs and `--no-follow-tags`; there is no force push or implicit unrelated-tag upload. The selected branch is checked again before pushing. [Git push](https://git-scm.com/docs/git-push) documents atomic push behavior.
 
-The remote is selected using Git's configured precedence: `branch.<current>.pushRemote`, `remote.pushDefault`, then `branch.<current>.remote`. Without those, use `origin` if present or the sole named remote. If selection is ambiguous or a configured remote does not exist, configure it explicitly, for example:
+## Local ZIP packaging
 
 ```sh
-git config branch.main.pushRemote upstream
+npm run check
+npm run release:package -- patch ship-vehicle-sheet
 ```
 
-Replace main/upstream with the actual branch/remote names. The destination branch always has the current branch's name, regardless of upstream merge/refspec settings. The command pushes explicit refs with `--no-follow-tags`, so `push.followTags=true` cannot bypass `shouldPushTag: false`. When branch and tag are enabled, `--atomic` makes them succeed or fail together; the remote must support atomic pushes. GitHub supports this. No force push is performed, and unrelated refs/tags are excluded. See [Git push](https://git-scm.com/docs/git-push) and [Git remote selection](https://git-scm.com/docs/git-config).
+Use `patch` for Ship and `patch` or `minor` for Paper and Tweeks. Every new local ZIP increments the selected version, including test builds. Keep earlier ZIPs and commit the updated Ship source manifest or root version files as appropriate. An upload retry reuses its existing ZIP without rebuilding. Local packaging does not commit, tag, or push. Unknown targets fail before versioning. Version metadata is restored when local packaging fails.
 
-## Archive contract
+The archive helper rejects symlinks, hidden/development files, TypeScript source, tests, source maps, dependency directories, and tool configs. It requires the manifest's declared script entry, refuses overwriting an archive, and removes incomplete writes. Git ignores ZIPs; `releases/.gitkeep` retains the directory.
 
-The artifact is `releases/<module-id>-<version>.zip`. Its root contains `module.json`, the content-hashed entry point declared in the manifest, and the distributable static assets. There is no enclosing module directory inside the ZIP.
+## Hosted update URLs
 
-Archive creation rejects symbolic links, hidden/development files, source TypeScript, tests, source maps, dependency directories, and tool configuration. It requires the manifest and entry point, refuses to overwrite an existing archive, and removes an incomplete archive if writing fails. ZIPs are ignored by Git; `releases/.gitkeep` keeps the directory tracked.
+Ordinary builds omit update URLs unless both variables are supplied:
 
-For manual installation, extract the archive contents into `<Foundry user data>/Data/modules/<module-id>`. A local ZIP is not a Foundry manifest-installer URL.
-
-## Optional hosted updates
-
-Before building or releasing, explicitly configure **both** shell environment variables:
-
-| Variable | Required shape |
+| Variable | Contract |
 | --- | --- |
-| `FOUNDRY_MANIFEST_URL` | Stable public HTTPS manifest URL; may contain `{id}`, must not contain `{version}`. |
-| `FOUNDRY_DOWNLOAD_URL` | Public HTTPS archive URL containing `{version}`; may contain `{id}`. |
-
-For example, after replacing the illustrative host with your real release host:
+| `FOUNDRY_MANIFEST_URL` | Stable public HTTPS URL; may use `{id}`, must not use `{version}`. |
+| `FOUNDRY_DOWNLOAD_URL` | Public HTTPS archive URL; must use `{version}`, may use `{id}`. |
 
 ```powershell
 $env:FOUNDRY_MANIFEST_URL = 'https://example.com/modules/{id}/module.json'
 $env:FOUNDRY_DOWNLOAD_URL = 'https://example.com/modules/{id}/{version}/{id}-{version}.zip'
-npm run build
+npm run build:ship-vehicle-sheet
 ```
 
-The builder substitutes the root version and manifest ID. URLs must be HTTPS, have a dotted non-localhost hostname, and contain no credentials. Validation checks syntax and the template contract; it does not test reachability or upload files. No update URLs are emitted when neither variable is supplied. `.env` files are not loaded by these scripts.
+Replace the illustrative host with your real host. Literal module-specific URLs should only be used with a targeted build. The builder substitutes the module version and manifest ID, requires a dotted non-localhost hostname and no credentials, and validates syntax without fetching/uploading. `.env` files are not loaded. GitHub packaging supplies matching URLs automatically.
 
-For a custom host, upload the versioned archive and publish the generated manifest at the stable URL yourself. Those hosted files must agree before users can update through Foundry. GitHub packaging configures and publishes its own matching URLs automatically.
+## GitHub Releases and independent installer URLs
 
-## GitHub Releases
+[The existing release workflow](../.github/workflows/release.yml) listens only for `v*` and the three `<module>-v*` tag patterns. It uses Node 24, `npm ci`, the full `check`, then `release:package` in GitHub mode. Packaging validates the tag against the module’s version, builds only its module with GitHub update URLs, verifies its manifest, and creates its archive without incrementing versions, committing, or pushing Git refs.
 
-[`.github/workflows/release.yml`](../.github/workflows/release.yml) runs only when a `v*` tag is pushed, normally by `release:patch/minor/major`. Its packaging step accepts stable `vMAJOR.MINOR.PATCH` tags that exactly match the authoritative root version. Branch pushes and pull requests do not publish. The workflow does not increment versions, change Git metadata, or push anything back.
+Each versioned release has only that module's `module.json` and ZIP. Assets upload to a draft before publication. Published versioned assets are kept on retry; incomplete drafts can be completed. Each module has its own concurrency group to serialize its channel updates without cancelling another module's queued release.
 
-The job uses Node 24 and npm, runs `npm ci` and `npm run check`, then calls `npm run release:package`. This command validates the tag/repository, builds with GitHub update URLs, verifies the manifest, and exclusively creates `releases/<module-id>-<version>.zip`. The workflow publishes that ZIP and `dist/module/module.json` using GitHub CLI with generated release notes. Both contain the same generated manifest. The CLI uploads assets to a draft before publishing; failed builds/checks never publish a release.
+GitHub's repository-wide Latest URL cannot represent three independent module versions. Therefore each module has a separate `<module>-latest` prerelease carrying only `module.json`. The workflow updates that mutable manifest **after** publishing the immutable versioned release. Its `download` field always targets the exact versioned ZIP. The channel tag is created automatically at the initial release commit and is not force-moved. It is an installer endpoint, not a source-version reference. Only its manifest asset is replaced on later releases.
 
-### One-time repository setup
-
-1. Put this workflow in the repository and ensure the release tag includes it.
-2. Enable GitHub Actions and allow `actions/checkout` and `actions/setup-node` if organization policy restricts actions.
-3. Permit the job's explicit `contents: write` permission. The built-in `GITHUB_TOKEN` is provided automatically; no personal access token or custom secret is required.
-4. Use a public repository for ordinary Foundry installation. Private release assets require authentication that the public manifest installer does not supply.
-5. Set the actual module ID, title, and author in `packages/module/static/module.json` before the first real module release. Repository names and module IDs may differ.
-
-The package command reads `GITHUB_REPOSITORY` and `GITHUB_REF_NAME`; GitHub supplies both automatically. Forks/template copies therefore use their own repository URLs. The workflow targets GitHub.com. No Pages site, external hosting, or manually maintained URL variables are needed.
-
-### Publish a new version
-
-Commit your feature, workflow, and release configuration changes first. From main with the default configuration, run one command. For example, from root version `1.0.0`:
-
-```sh
-npm run release:patch
-```
-
-The command creates version `1.0.1`, its archive/commit/tag, and pushes the branch and tag. With `branch: null`, nothing is pushed; with `shouldPushTag: false`, only the branch is pushed. In both cases a GitHub release waits until you deliberately push the release tag. GitHub independently rebuilds the tagged commit with hosted URLs; an unconfigured local ZIP does not gain update URLs retroactively. Publish increasing stable versions. GitHub automatically selects Latest using date/version; prereleases are not supported by this template's version contract.
-
-### Installation and update URLs
-
-For repository `OWNER/REPO`, module ID `my-module`, and version `1.2.3`, the generated fields are:
+For Ship version `1.2.3` in `OWNER/REPO`:
 
 ```json
 {
   "version": "1.2.3",
-  "manifest": "https://github.com/OWNER/REPO/releases/latest/download/module.json",
-  "download": "https://github.com/OWNER/REPO/releases/download/v1.2.3/my-module-1.2.3.zip"
+  "manifest": "https://github.com/OWNER/REPO/releases/download/ship-vehicle-sheet-latest/module.json",
+  "download": "https://github.com/OWNER/REPO/releases/download/ship-vehicle-sheet-v1.2.3/ship-vehicle-sheet-1.2.3.zip"
 }
 ```
 
-The manifest URL stays stable, while the archive URL pins the manifest's exact version. Share the stable URL for Foundry's **Install Module → Manifest URL** field. Alternatively, download the attached `my-module-1.2.3.zip` and extract its contents into `Data/modules/my-module/`. Both paths install the same built files and retain the hosted update URL. GitHub's automatic **Source code (zip)** and **Source code (tar.gz)** downloads contain development source, not the distributable module.
+Share the stable `manifest` URL in Foundry's **Install Module → Manifest URL** field. Each module has its own channel; another module's release does not change it. The channel guard rejects mismatched IDs, malformed versions, and older retry versions. Equal-version retries are allowed.
 
-For a specific older release, its uploaded manifest is available at `https://github.com/OWNER/REPO/releases/download/v1.2.3/module.json`; it downloads that version's archive. Its `manifest` field still points to Latest for subsequent update checks.
+Paper releases alone become repository Latest, preserving the existing `/releases/latest/download/module.json` installer URL. Existing Paper installations migrate to `paper-character-sheet-latest` on update. Ship and Tweeks versioned releases and all channel prereleases explicitly avoid Latest.
 
-### Retry a failed publish
+For manual installation, extract the attached versioned ZIP into `Data/modules/<module-id>/`. GitHub's automatic source archives are not installation packages.
 
-If checks/build/package fail, fix the cause before creating a new version; inspect the failed Actions run. A transient failure may be retried with **Re-run failed jobs**. If asset upload fails, inspect any remaining draft before retrying: the workflow refuses to overwrite an existing release. Remove an unpublished incomplete draft deliberately before retrying the same tag. Published releases and their assets should remain unchanged; ship a new version for corrections.
+### One-time setup
 
-## Local ZIP packaging
+Enable GitHub Actions and allow checkout/setup-node actions. Repository policy must allow the job's `contents: write`; its built-in token needs no personal token or custom secret. Public Foundry installation requires publicly accessible release assets. Repository release immutability must allow the **channel prereleases** to remain mutable; versioned release assets are never replaced after publication. No Pages hosting or unrelated publishing automation is added.
 
-Run `npm run check` first, then use `npm run release:package -- patch` or `npm run release:package -- minor`. Every local packaging run increments the root version and lockfile before building, including test packages and repackaging the same source. The command keeps existing ZIPs and restores version metadata if packaging fails. Commit the new root version files after a successful build. Retry an upload with the same ZIP. The GitHub workflow packages the version incremented by its release tag.
+### Retry and recovery
 
-Sources: [GitHub release asset links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases), [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create), [GitHub token permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions), and [Foundry module manifests](https://foundryvtt.com/article/module-development/).
-
-## Recover from failure
-
-| Failure stage | Result and next action |
+| Failure | Recovery |
 | --- | --- |
-| Preflight/check/build before root version changes | The script removes temporary calculation data and applicable generated output. Fix the cause and retry. |
-| After root version metadata changes, before the release commit | Metadata may remain changed. Review both staged and unstaged diffs before deciding to complete or abandon the attempt. |
-| Archive writing fails | Incomplete output is removed; existing archives are preserved. |
-| Tag creation fails after the commit | The ZIP and release commit remain valid. Create the missing tag as instructed; do not run another version increment. |
-| Branch/tag push fails after local completion | Keep the ZIP, commit, and tag. Fix authentication, remote policy, or ref conflicts; retry the selected refs with follow-tags disabled and atomic mode when both are enabled. Do not increment again or rerun the release command. |
+| Preflight/check/build before versioning | Fix and retry; temporary calculation/build output is cleaned up. |
+| After versioning, before commit | Review `git diff` and `git diff --cached`; metadata may remain changed. Complete or deliberately restore only the selected version files as the diagnostic explains. |
+| Local package failure | Version files are restored; earlier ZIPs are preserved. |
+| Tag creation after commit | Keep the valid ZIP/commit; create the missing tag as instructed without incrementing again. |
+| Branch/tag push | Keep ZIP, commit, tag; retry explicit refs under configured atomic/no-follow-tags policy. |
+| GitHub build/package/upload/channel update | Inspect the run and retry failed jobs. Draft assets can be completed; published versioned assets are preserved. If a newer channel version already exists, the guard rejects an older retry rather than downgrading installations. |
 
-Inspect recovery state:
+Do not run real releases/pushes merely to test tooling. Use isolated local repositories. Published versioned releases remain unchanged; corrections need a new version. Ordinary builds never change root version metadata.
 
-```sh
-git status
-git diff
-git diff --cached
-```
-
-To abandon the metadata change **after reviewing it**, restore only `package.json` and `package-lock.json` as the script's diagnostic instructs, then rebuild. Do not reset unrelated work. The root release version is never changed merely by `npm run build`.
+Sources: [GitHub release asset links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases), [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create), [asset upload and replacement](https://cli.github.com/manual/gh_release_upload), and [Foundry module manifests](https://foundryvtt.com/article/module-development/).

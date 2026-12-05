@@ -4,7 +4,7 @@
 
 ## Current bootstrap
 
-[main.ts](../packages/module/src/main.ts) registers `Hooks.once` handlers for initialization and setup. [lifecycle.ts](../packages/module/src/lifecycle.ts) implements them.
+[main.ts](../packages/paper-character-sheet/src/main.ts) registers `Hooks.once` handlers for initialization and setup. [lifecycle.ts](../packages/paper-character-sheet/src/lifecycle.ts) implements them.
 
 | Phase | Current behavior | Appropriate additions |
 | --- | --- | --- |
@@ -15,7 +15,7 @@
 | `canvasTearDown` | No module listener by default. | Release resources tied to the old canvas/scene. |
 
 ```ts
-import { onInit, onSetup } from '../packages/module/src/lifecycle.ts';
+import { onInit, onSetup } from '../packages/paper-character-sheet/src/lifecycle.ts';
 
 Hooks.once('init', onInit);
 Hooks.once('setup', onSetup);
@@ -33,7 +33,7 @@ For example, the following feature subscribes to one native event and returns ow
 
 ```ts
 import { HooksUtils, type HookCleanup } from '@template/foundry-core';
-import { verbose } from '../packages/module/src/settings.ts';
+import { verbose } from '../packages/paper-character-sheet/src/settings.ts';
 
 export function registerActorDiagnostics(): HookCleanup {
     return HooksUtils.on('updateActor', (actor, changed) => {
@@ -49,7 +49,7 @@ Call feature registration once from the appropriate lifecycle handler. Keep the 
 
 ```ts
 import { HooksUtils, type HookCleanup } from '@template/foundry-core';
-import { verbose } from '../packages/module/src/settings.ts';
+import { verbose } from '../packages/paper-character-sheet/src/settings.ts';
 
 export function startSelectionDiagnostics(): HookCleanup {
     const stop = HooksUtils.on('controlToken', (token, isControlled) => {
@@ -68,7 +68,7 @@ There is no generic feature manager or automatic module-deactivation hook in thi
 Other module files import the existing `settings` and `verbose` instances from `settings.ts`. Do not create another facade for the same registered keys. A second module should own a separate settings file, ID, and verbose controller.
 
 ```ts
-import { settings, verbose } from '../packages/module/src/settings.ts';
+import { settings, verbose } from '../packages/paper-character-sheet/src/settings.ts';
 
 export function inspectExampleSettings(): void {
     verbose.debug('Sheet theme', () => settings.get('theme'));

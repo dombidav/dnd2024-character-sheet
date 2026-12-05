@@ -1,0 +1,300 @@
+.ship-manifest {
+    --ship-bg: #f7eedc;
+    --ship-panel: #fffaef;
+    --ship-ink: #2e261f;
+    --ship-quiet: #6b594a;
+    --ship-edge: #c9b797;
+    --ship-accent: #763047;
+    --ship-strong: #fff8f1;
+    --ship-warning: #fff0cf;
+    --ship-warning-ink: #663613;
+}
+
+.ship-manifest.ship-manifest-dark {
+    --ship-bg: #242025;
+    --ship-panel: #302830;
+    --ship-ink: #f7ecdb;
+    --ship-quiet: #c6b6aa;
+    --ship-edge: #685661;
+    --ship-accent: #edacbd;
+    --ship-strong: #211820;
+    --ship-warning: #47311f;
+    --ship-warning-ink: #ffd39a;
+}
+
+.ship-manifest .window-content {
+    background: var(--ship-bg);
+    color: var(--ship-ink);
+    gap: 0;
+    overflow: hidden;
+    padding: 0;
+    container-type: inline-size;
+}
+
+.ship-manifest :is(h1, h2, h3, p, dl, ul) {
+    margin: 0;
+    padding: 0;
+}
+
+.ship-manifest :is(h1, h2, h3) {
+    color: var(--ship-ink);
+    font-family: Georgia, serif;
+    font-weight: 700;
+    line-height: 1.15;
+    text-shadow: none;
+}
+
+.ship-manifest h1 {
+    font-size: clamp(1.45rem, 3.5cqi, 2.45rem);
+}
+.ship-manifest h2 {
+    font-size: 1.6rem;
+}
+.ship-manifest h3 {
+    font-size: 1.22rem;
+}
+
+.ship-manifest :is(button, input, select) {
+    color: var(--ship-ink);
+    background: var(--ship-panel);
+    border: 1px solid var(--ship-edge);
+    border-radius: 0.32rem;
+    min-height: 2rem;
+    font-size: 0.85rem;
+}
+
+.ship-manifest button {
+    width: auto;
+    padding: 0.18rem 0.55rem;
+    white-space: normal;
+    cursor: pointer;
+}
+
+.ship-manifest :is(button, input, select, summary):focus-visible {
+    outline: 2px solid var(--ship-accent);
+    outline-offset: 2px;
+}
+
+.ship-manifest :is(button:hover, .ship-active-tab) {
+    border-color: var(--ship-accent);
+    color: var(--ship-accent);
+}
+
+.ship-manifest button.ship-active-tab {
+    color: var(--ship-strong);
+    background: var(--ship-accent);
+    border-color: var(--ship-accent);
+    font-weight: 700;
+}
+
+.ship-manifest .ship-masthead {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem 0.7rem;
+}
+
+.ship-manifest .ship-portrait {
+    flex: none;
+    border: 1px solid var(--ship-edge);
+    border-radius: 0.3rem;
+    object-fit: cover;
+}
+
+.ship-manifest .ship-identity {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.ship-manifest .ship-identity p {
+    color: var(--ship-quiet);
+    margin-top: 0.15rem;
+}
+
+.ship-manifest .ship-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+    text-align: center;
+}
+
+.ship-manifest .ship-metrics div {
+    background: var(--ship-panel);
+    border: 1px solid var(--ship-edge);
+    border-radius: 0.28rem;
+    padding: 0.3rem 0.6rem;
+}
+
+.ship-manifest .ship-metrics dt {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    color: var(--ship-quiet);
+}
+
+.ship-manifest .ship-metrics dd {
+    margin: 0;
+    color: var(--ship-accent);
+    font:
+        bold 1.35rem Georgia,
+        serif;
+}
+
+.ship-manifest
+    :is(
+        .ship-navigation,
+        .ship-heading,
+        .ship-filters,
+        .ship-row-actions,
+        .ship-stat-line,
+        .ship-tabs,
+        .ship-window-actions
+    ) {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.ship-manifest :is(.ship-heading, .ship-navigation) {
+    justify-content: space-between;
+}
+
+.ship-manifest .ship-navigation {
+    padding: 0.35rem 1rem 0.6rem;
+    border-bottom: 1px solid var(--ship-edge);
+}
+
+.ship-manifest .ship-body {
+    display: grid;
+    align-content: start;
+    gap: 0.65rem;
+    min-height: 0;
+    padding: 0.85rem 1rem 1rem;
+    overflow: auto;
+}
+
+.ship-manifest .ship-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    align-items: start;
+}
+
+.ship-manifest .ship-stack {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.ship-manifest .ship-panel {
+    display: grid;
+    gap: 0.4rem;
+    background: var(--ship-panel);
+    border: 1px solid var(--ship-edge);
+    border-radius: 0.45rem;
+    padding: 0.62rem 0.7rem;
+    min-width: 0;
+}
+
+.ship-manifest .ship-component {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--ship-edge);
+}
+
+.ship-manifest .ship-component:last-child {
+    border-bottom: 0;
+}
+.ship-manifest .ship-stat-line {
+    justify-content: space-between;
+}
+.ship-manifest progress {
+    width: 100%;
+    height: 0.45rem;
+    accent-color: var(--ship-accent);
+}
+.ship-manifest :is(.ship-compact-list, .ship-rows) {
+    list-style: none;
+}
+
+.ship-manifest :is(.ship-compact-list li, .ship-rows li) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.8rem;
+    padding: 0.34rem 0;
+    border-bottom: 1px solid var(--ship-edge);
+    overflow-wrap: anywhere;
+}
+
+.ship-manifest :is(.ship-compact-list li, .ship-rows li):last-child {
+    border-bottom: 0;
+}
+.ship-manifest .ship-rows li > div:first-child {
+    min-width: 0;
+}
+.ship-manifest .ship-rows small {
+    display: block;
+    margin-top: 0.13rem;
+}
+.ship-manifest .ship-log-rows li {
+    flex-wrap: wrap;
+}
+.ship-manifest .ship-log-rows details {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+.ship-manifest .ship-log-rows details p {
+    padding: 0.3rem 0 0.1rem;
+}
+.ship-manifest :is(.ship-muted, small, .ship-page) {
+    color: var(--ship-quiet);
+}
+.ship-manifest .ship-alert {
+    color: var(--ship-warning-ink);
+    background: var(--ship-warning);
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.25rem;
+}
+.ship-manifest .ship-conflict {
+    color: var(--ship-warning-ink);
+    background: var(--ship-warning);
+    padding: 0.1rem 0.25rem;
+}
+.ship-manifest .ship-filters :is(input, select) {
+    width: auto;
+    max-width: 100%;
+}
+.ship-manifest .ship-filters label {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.ship-manifest-dialog label {
+    display: grid;
+    grid-template-columns: 1fr minmax(120px, 1fr);
+    align-items: center;
+    gap: 0.4rem;
+    margin-block: 0.35rem;
+}
+
+@container (max-width: 580px) {
+    .ship-manifest .ship-columns {
+        grid-template-columns: 1fr;
+    }
+    .ship-manifest .ship-masthead {
+        flex-wrap: wrap;
+        padding-inline: 0.65rem;
+    }
+    .ship-manifest .ship-metrics {
+        width: 100%;
+    }
+    .ship-manifest :is(.ship-navigation, .ship-body) {
+        padding-inline: 0.65rem;
+    }
+    .ship-manifest .ship-rows li {
+        flex-wrap: wrap;
+    }
+}

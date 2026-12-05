@@ -8,7 +8,7 @@ An arrow means "may depend on":
 
 ```mermaid
 flowchart LR
-    M[module] --> C[module-common]
+    M[paper-character-sheet / ship-vehicle-sheet / echoes-of-mystra-tweeks] --> C[module-common]
     C --> D[dnd5e-core]
     D --> F[foundry-core]
     M --> D
@@ -21,7 +21,7 @@ flowchart LR
 | `foundry-core` | It is a high-value, system-independent Foundry v14 helper or type. | Importing performs no Foundry access or registration. |
 | `dnd5e-core` | A concrete, documented need requires changing stable reusable D&D 5e behavior. | Stateless helpers; no automatic rules, hooks, or caches. |
 | `module-common` | Project-specific functionality is genuinely shared by downstream module code. | Prefer environment independence and explicit initialization. |
-| `module` | It owns lifecycle, settings instances, UI, hooks, and runtime features. | Explicit module bootstrap owns integration work. |
+| Each module workspace | It owns lifecycle, settings instances, UI, hooks, and runtime features. | Explicit module bootstrap owns integration work. |
 
 Keep dependencies acyclic. Shared packages must not import a module's lifecycle or settings instance. Each module in a multi-module project owns its own manifest ID and verbose/settings instances. The `namespace` argument to `SettingsUtils.create` remains explicit.
 
@@ -29,16 +29,16 @@ Keep dependencies acyclic. Shared packages must not import a module's lifecycle 
 
 Give each application package its own manifest, `MODULE_ID`, settings facade, verbose controller, and lifecycle entry point. Shared code receives any required module context through ordinary function arguments. A shared mutable `SettingsUtils.configure(id)` would couple otherwise independent modules, so the current factory keeps the namespace explicit.
 
-The shipped root build/release commands target `@template/module` and `dist/module`. Adding another npm workspace does not automatically add its artifact to that release workflow; configure its entry point, output, and release handling explicitly when that requirement exists.
+There are six workspaces: three shared libraries and three independent modules. `npm run build` builds all modules into separate `dist/<module>` directories. Module-specific build/test/publish commands select one workspace. The build-time catalog in `scripts/release/modules.ts` registers manifests and release targets; it is never imported into runtime code. Modules must not depend on one another. Each module has its own release tag and stable Foundry update channel; see [Build and release](build-and-release.md).
 
 Prefer adapting downstream code over changing `dnd5e-core`. Its partial contracts target Foundry v14 and D&D 5e 6.0.6. Shared convenience alone does not justify moving module-specific behavior into that stable layer.
 
-All workspaces are private. Use npm-compatible dependency versions such as `0.0.0` for the current internal links; the project does not use `workspace:*`. Workspace versions are linking metadata. The root package version alone controls the shipped release version, as described in [Build and release](build-and-release.md).
+All workspaces are private. Use npm-compatible dependency versions such as `0.0.0` for the current internal links; the project does not use `workspace:*`. Workspace versions are linking metadata. Ship Manifest uses its source manifest version. The root version controls Paper and Tweeks. See [Build and release](build-and-release.md).
 
 ## Module layout
 
 ```text
-packages/module/
+packages/paper-character-sheet/
 ├── src/
 │   ├── main.ts
 │   ├── lifecycle.ts

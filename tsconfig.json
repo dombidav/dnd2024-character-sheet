@@ -3,7 +3,7 @@
   "compilerOptions": { "types": ["node"], "lib": ["ES2023"] },
   "include": [
     "scripts/**/*.ts",
-    "packages/module/vite.config.ts",
+    "packages/*/vite.config.ts",
     "vitest.config.ts"
   ]
 }

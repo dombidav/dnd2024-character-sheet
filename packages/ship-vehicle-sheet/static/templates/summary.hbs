@@ -1,0 +1,13 @@
+<header class="ship-masthead">
+    {{#if image}}<img class="ship-portrait" src="{{image}}" alt="" width="58" height="58">{{/if}}
+    <div class="ship-identity">
+        <h1>{{name}}</h1>
+        <p>{{kind}}{{#if captain}} · Captain {{captain}}{{/if}}</p>
+        {{#if isUnlinkedToken}}<p>Open the Ship Actor or link this token to edit.</p>{{/if}}
+    </div>
+    <dl class="ship-metrics">
+        <div><dt>Active sailors</dt><dd>{{crew.active}}</dd></div>
+        <div><dt>Crew quality</dt><dd>{{quality}}</dd></div>
+        <div><dt>Load</dt><dd>{{load.loadLabel}}</dd></div>
+    </dl>
+</header>

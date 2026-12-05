@@ -1,6 +1,6 @@
 # Project wiki
 
-This wiki covers the Paper Character Sheet PoC, the template utilities, and the workspace conventions. The PoC has been exercised in Foundry 14.370 and D&D 5e 6.1.1. The shared core contract remains based on D&D 5e 6.0.6. Development requires Node.js 24.14.1+ and npm 11+.
+This wiki covers the Paper Character Sheet, [Ship Manifest](../packages/ship-vehicle-sheet/README.md), the EchoesOfMystraTweeks scaffold, the shared utilities, and the workspace conventions. The PoC has been exercised in Foundry 14.370 and D&D 5e 6.1.1. The shared core contract remains based on D&D 5e 6.0.6. Development requires Node.js 24.14.1+ and npm 11+.
 
 ## Start here
 
@@ -43,7 +43,7 @@ Each utility reference lists every function in its namespaces, explains edge cas
 - Inline snippets in tables show contextual usage. Complete import/lifecycle examples live in the linked guides.
 - Source links are repository-relative. Keep this wiki with the repository when sharing it.
 
-The module registers `isVerbose` and `theme`. The entry point, lifecycle handlers, and settings are under [packages/module/src](../packages/module/src). See [AGENTS.md](../AGENTS.md) for contributor instructions.
+The module registers `isVerbose` and `theme`. The entry point, lifecycle handlers, and settings are under [packages/paper-character-sheet/src](../packages/paper-character-sheet/src). See [AGENTS.md](../AGENTS.md) for contributor instructions.
 
 In **Inventory**, use **All items** for a searchable list with location tags or **Manage inventory** for the container view. **Move to** can move part of a stack. **Carried gear** equips an item and applies the easy-access limits. **Unpacked gear** and containers still count toward encumbrance. **Item tools** opens the native controls for workflows such as identification and attunement.
 

@@ -10,10 +10,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sourceManifest from '../../packages/module/static/module.json' with { type: 'json' };
 import releaseConfig from '../../release.config.ts';
 import { createArchive } from './archive.ts';
 import { createManifest, verifyManifest } from './manifest.ts';
+import { getModuleVersion, getReleaseModule } from './modules.ts';
 import { npm, run } from './process.ts';
 import {
     createReleasePushPlan,
@@ -21,9 +21,14 @@ import {
     requireReleaseBranch,
 } from './git.ts';
 import { type ReleasePushPlan } from './types.js';
+import {
+    getVersionFiles,
+    incrementModuleVersion,
+    requireAllowedIncrement,
+} from './versioning.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const output = resolve(root, 'dist/module');
+let output = '';
 let temporary = '';
 let archive = '';
 let hasCreatedArchive = false;
@@ -32,6 +37,7 @@ let hasCommitted = false;
 let hasAttemptedBuild = false;
 let tag = '';
 let hasCreatedTag = false;
+let versionFiles: string[] = [];
 let pushPlan: ReleasePushPlan | null = null;
 
 try {
@@ -40,10 +46,17 @@ try {
         (increment !== 'patch' &&
             increment !== 'minor' &&
             increment !== 'major') ||
-        process.argv.length !== 3
+        process.argv.length > 4
     ) {
-        throw new Error('Usage: npm run release:<patch|minor|major>');
+        throw new Error(
+            'Usage: npm run release:<patch|minor|major> -- [module]',
+        );
     }
+    const target = getReleaseModule(process.argv[3]);
+    requireAllowedIncrement(target, increment);
+    versionFiles = getVersionFiles(target);
+    const buildArgs = ['run', `build:${target.key}`];
+    output = resolve(root, 'dist', target.key);
     const gitRoot = run('git', ['rev-parse', '--show-toplevel'], root, true);
     if (resolve(gitRoot).toLowerCase() !== resolve(root).toLowerCase()) {
         throw new Error(
@@ -76,14 +89,15 @@ try {
     ) {
         throw new Error('Root package.json must have a version.');
     }
-    createManifest(metadata.version);
+    const currentVersion = getModuleVersion(target, metadata.version);
+    createManifest(currentVersion, {}, target);
     // Ask npm to calculate semver in isolation; preflight never edits project metadata.
     temporary = await mkdtemp(join(tmpdir(), 'foundry-release-'));
     await writeFile(
         join(temporary, 'package.json'),
         JSON.stringify({
             name: 'release-preflight',
-            version: metadata.version,
+            version: currentVersion,
             private: true,
         }),
     );
@@ -98,9 +112,9 @@ try {
         temporary,
         true,
     ).replace(/^v/, '');
-    createManifest(version);
-    tag = `v${version}`;
-    archive = resolve(root, 'releases', `${sourceManifest.id}-${version}.zip`);
+    createManifest(version, {}, target);
+    tag = `${target.key}-v${version}`;
+    archive = resolve(root, 'releases', `${target.manifest.id}-${version}.zip`);
     if (run('git', ['tag', '--list', tag], root, true))
         throw new Error(`Tag already exists: ${tag}`);
     if (existsSync(archive))
@@ -108,43 +122,25 @@ try {
 
     npm(['run', 'check'], root);
     hasAttemptedBuild = true;
-    npm(['run', 'build'], root);
+    npm(buildArgs, root);
     requireClean();
     requireReleaseBranch(root, pushPlan?.branch ?? null);
     if (run('git', ['rev-parse', 'HEAD'], root, true) !== head)
         throw new Error('Git HEAD changed during validation.');
 
     hasAttemptedVersion = true;
-    npm(
-        [
-            'version',
-            increment,
-            '--no-git-tag-version',
-            '--ignore-scripts',
-            '--workspaces=false',
-        ],
-        root,
-    );
-    const updated: unknown = JSON.parse(
-        await readFile(resolve(root, 'package.json'), 'utf8'),
-    );
-    if (
-        !updated ||
-        typeof updated !== 'object' ||
-        !('version' in updated) ||
-        updated.version !== version
-    ) {
-        throw new Error('npm produced an unexpected version.');
-    }
-    npm(['run', 'build'], root);
-    await verifyManifest(output, version);
+    const updated = await incrementModuleVersion(root, increment, target);
+    if (updated !== version)
+        throw new Error('Release produced an unexpected version.');
+    npm(buildArgs, root);
+    await verifyManifest(output, version, target);
     await mkdir(resolve(root, 'releases'), { recursive: true });
     await createArchive(output, archive);
     hasCreatedArchive = true;
     if ((await stat(archive)).size === 0)
         throw new Error('Release archive is empty.');
 
-    run('git', ['add', '--', 'package.json', 'package-lock.json'], root);
+    run('git', ['add', '--', ...versionFiles], root);
     run('git', ['commit', '-m', `chore(release): ${tag}`], root);
     hasCommitted = true;
     run('git', ['tag', '-a', tag, '-m', `Release ${tag}`], root);
@@ -161,7 +157,7 @@ try {
             await rm(output, { recursive: true, force: true });
         if (hasAttemptedVersion)
             console.error(
-                'Version metadata may have changed. Review git diff and git diff --cached. To abandon this release after reviewing changes: git restore --staged -- package.json package-lock.json, then git restore -- package.json package-lock.json. Rebuild with npm run build.',
+                `Version metadata may have changed. Review git diff and git diff --cached. To abandon this release after reviewing changes: git restore --staged -- ${versionFiles.join(' ')}, then git restore -- ${versionFiles.join(' ')}. Rebuild with npm run build.`,
             );
     } else if (!hasCreatedTag) {
         console.error(

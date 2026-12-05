@@ -1,0 +1,17 @@
+{
+    "name": "@template/echoes-of-mystra-tweeks",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "typecheck": "tsc -p tsconfig.json",
+        "test": "vitest run --root ../.. packages/echoes-of-mystra-tweeks/tests --passWithNoTests",
+        "publish": "npm run publish:echoes-of-mystra-tweeks --prefix ../.."
+    },
+    "dependencies": {
+        "@template/foundry-core": "0.0.0",
+        "@template/dnd5e-core": "0.0.0",
+        "@template/module-common": "0.0.0"
+    }
+}

@@ -1,4 +1,5 @@
 import { createManifest } from '../release/manifest.ts';
+import { getModuleVersion, getTaggedModule } from '../release/modules.ts';
 
 /**
  * Validate a stable release tag against the root version and derive public GitHub asset URLs.
@@ -18,18 +19,18 @@ export function createReleaseMetadata(
     ) {
         throw new Error('GITHUB_REPOSITORY must be an owner/repository name.');
     }
-    if (tag !== `v${version}`) {
-        throw new Error(
-            `Release tag ${tag} must match root version v${version}.`,
-        );
-    }
+    const target = getTaggedModule(tag, version);
+    const moduleVersion = getModuleVersion(target, version);
+    const channelTag = `${target.key}-latest`;
     const base = `https://github.com/${repository}/releases`;
     const urls = {
-        manifest: `${base}/latest/download/module.json`,
-        download: `${base}/download/v{version}/{id}-{version}.zip`,
+        manifest: `${base}/download/${channelTag}/module.json`,
+        download: `${base}/download/${tag}/{id}-{version}.zip`,
     };
-    const manifest = createManifest(version, urls);
+    const manifest = createManifest(moduleVersion, urls, target);
     return {
+        target,
+        channelTag,
         urls,
         manifest,
         archiveName: `${manifest.id}-${manifest.version}.zip`,

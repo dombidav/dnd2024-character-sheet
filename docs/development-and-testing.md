@@ -15,15 +15,18 @@ Run these from the repository root:
 | `npm run test` | Vitest unit tests in Node. |
 | `npm run test:watch` | Vitest watch mode. |
 | `npm run check` | Typechecking, lint, and unit tests. |
-| `npm run build` | Production browser bundle and generated manifest. |
+| `npm run build` | Separate production bundles and manifests for all three modules. |
+| `npm run build:<module>` | Build one module. |
+| `npm run test:<module>` | Test one module; empty scaffolds succeed without fabricated tests. |
+| `npm run publish:<module>` | Check, version, package, tag, and push one module under the release configuration. |
 
 Use the committed `.editorconfig` and `.prettierrc.json`. The current editor indentation is four spaces. Boolean naming is a separate TypeScript-based step within the npm lint command; its configuration is [tsconfig.lint.json](../tsconfig.lint.json). It is not a runtime dependency or an editor ESLint plugin.
 
 ## Test placement
 
 ```text
-packages/module/src/features/example/example.utils.ts
-packages/module/tests/features/example/example.utils.test.ts
+packages/paper-character-sheet/src/features/example/example.utils.ts
+packages/paper-character-sheet/tests/features/example/example.utils.test.ts
 
 scripts/check-examples/check-examples.ts
 scripts/check-examples/tests/check-examples.test.ts

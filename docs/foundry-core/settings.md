@@ -8,7 +8,7 @@
 
 ```ts
 import { HooksUtils, SettingsUtils } from '@template/foundry-core';
-import { MODULE_ID } from '../../packages/module/src/module-id.ts';
+import { MODULE_ID } from '../../packages/paper-character-sheet/src/module-id.ts';
 
 export const settings = SettingsUtils.create(MODULE_ID, {
     isEnabled: { scope: 'world', default: true },
@@ -182,7 +182,7 @@ The dynamic input uses the public v14 [custom input callback](https://foundryvtt
 
 ```ts
 import { HooksUtils, SettingsUtils } from '@template/foundry-core';
-import { MODULE_ID } from '../../packages/module/src/module-id.ts';
+import { MODULE_ID } from '../../packages/paper-character-sheet/src/module-id.ts';
 
 export const verbose = SettingsUtils.withVerboseMode({ prefix: MODULE_ID });
 const settings = SettingsUtils.create(MODULE_ID, { ...verbose.schema });

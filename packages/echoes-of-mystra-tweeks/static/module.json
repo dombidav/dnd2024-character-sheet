@@ -1,0 +1,25 @@
+{
+    "id": "echoes-of-mystra-tweeks",
+    "title": "EchoesOfMystraTweeks",
+    "description": "Campaign-specific customizations. Empty module scaffold.",
+    "version": "0.0.0",
+    "compatibility": {
+        "minimum": "14.369",
+        "verified": "14.370",
+        "maximum": "14"
+    },
+    "relationships": {
+        "systems": [
+            {
+                "id": "dnd5e",
+                "type": "system",
+                "compatibility": {
+                    "minimum": "6.0.6",
+                    "verified": "6.1.1"
+                }
+            }
+        ]
+    },
+    "esmodules": ["scripts/main.js"],
+    "styles": []
+}

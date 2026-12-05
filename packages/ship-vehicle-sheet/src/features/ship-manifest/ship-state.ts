@@ -1,0 +1,189 @@
+import {
+    type ShipReceipt,
+    type ShipState,
+    type ShipStation,
+} from './ship.types.js';
+
+export const CARGO_CATEGORIES = [
+    'Goods',
+    'Equipment',
+    'Ammunition',
+    'Food',
+    'Repair supplies',
+    'Loot',
+    'Other',
+];
+const kilograms = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
+const percent = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+const date = new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
+
+export function formatKg(value: number): string {
+    return kilograms.format(value);
+}
+
+export function formatDate(value: number): string {
+    return date.format(value);
+}
+
+export function crewTotals(ship: ShipState) {
+    let active = 0;
+    let incapacitated = 0;
+    let assigned = 0;
+    for (const group of ship.sailors) {
+        const unavailable = Math.min(group.count, group.incapacitated);
+        active += group.count - unavailable;
+        incapacitated += unavailable;
+    }
+    for (const station of ship.stations) assigned += station.assigned;
+    return {
+        active,
+        incapacitated,
+        assigned,
+        free: Math.max(0, active - assigned),
+        isOverAssigned: assigned > active,
+    };
+}
+
+export function loadTotals(ship: ShipState) {
+    let goods = 0;
+    let people = 0;
+    let mounted = 0;
+    let aboard = ship.officers.length;
+    for (const row of ship.cargo) goods += row.quantity * row.kgPerUnit;
+    for (const row of ship.sailors) {
+        people += row.count * row.kgPerSailor;
+        aboard += row.count;
+    }
+    for (const row of ship.officers) people += row.kg;
+    for (const row of ship.passengers) {
+        people += row.kgTotal;
+        aboard += row.count;
+    }
+    for (const row of ship.components) {
+        if (row.id !== 'hull' && row.id !== 'sails' && row.id !== 'helm')
+            mounted += row.kg;
+    }
+    const total = goods + people + mounted;
+    const ratio = ship.capacityKg > 0 ? total / ship.capacityKg : null;
+    const loadLabel = ratio === null ? '—' : `${percent.format(ratio * 100)}%`;
+    const status =
+        ratio === null
+            ? 'Set cargo capacity in Edit'
+            : ratio >= 1.5
+              ? 'Combat Speed 0'
+              : ratio > 1
+                ? `Overloaded · −${Math.ceil((10 * (total - ship.capacityKg)) / ship.capacityKg) * 5} ft speed · +15 ft TD`
+                : 'Within capacity';
+    return {
+        total,
+        goods,
+        people,
+        mounted,
+        aboard,
+        loadLabel,
+        status,
+        isOverloaded: ratio !== null && ratio > 1,
+    };
+}
+
+export function validateLoad(before: ShipState, after: ShipState): void {
+    const next = loadTotals(after).total;
+    if (
+        after.capacityKg > 0 &&
+        next > after.capacityKg * 1.5 &&
+        next > loadTotals(before).total
+    ) {
+        throw new Error(
+            'This change would load the ship beyond 150% capacity.',
+        );
+    }
+}
+
+export function validateAssignments(
+    ship: ShipState,
+    stations: readonly ShipStation[],
+): void {
+    const { active, assigned } = crewTotals(ship);
+    const next = stations.reduce((sum, station) => sum + station.assigned, 0);
+    if (next > active && next >= assigned)
+        throw new Error(
+            'There are not enough active sailors for that assignment.',
+        );
+}
+
+export function stationContext(ship: ShipState, isOverAssigned: boolean) {
+    const leads = new Map<string, string>();
+    for (const officer of ship.officers) {
+        if (officer.stationId) leads.set(officer.stationId, officer.name);
+    }
+    return ship.stations.map((station) => ({
+        ...station,
+        lead: leads.get(station.id),
+        status: isOverAssigned
+            ? 'Crew overassigned'
+            : station.assigned < station.required
+              ? 'Needs sailors'
+              : !leads.has(station.id)
+                ? 'Needs officer'
+                : 'Ready',
+    }));
+}
+
+export function logPage(
+    receipts: readonly ShipReceipt[],
+    filter: {
+        text: string;
+        scope: string;
+        user: string;
+        since: number;
+        until: number;
+    },
+    page: number,
+) {
+    const branches = new Map<string, string>();
+    const conflicts = new Set<string>();
+    for (const receipt of receipts) {
+        if (receipt.scope === 'note') continue;
+        const key = `${receipt.scope}/${receipt.previous}`;
+        const other = branches.get(key);
+        if (other) {
+            conflicts.add(receipt.id);
+            conflicts.add(other);
+        } else branches.set(key, receipt.id);
+    }
+    const search = filter.text.trim().toLowerCase();
+    const author = filter.user.trim().toLowerCase();
+    const matched = receipts
+        .filter(
+            (row) =>
+                (!filter.scope || row.scope === filter.scope) &&
+                (!author || row.user.toLowerCase().includes(author)) &&
+                (!filter.since || row.at >= filter.since) &&
+                (!filter.until || row.at < filter.until) &&
+                (!search ||
+                    `${row.summary} ${row.detail}`
+                        .toLowerCase()
+                        .includes(search)),
+        )
+        .sort((a, b) => b.at - a.at);
+    const pageSize = 25;
+    const pages = Math.max(1, Math.ceil(matched.length / pageSize));
+    const index = Math.min(Math.max(0, page), pages - 1);
+    return {
+        rows: matched
+            .slice(index * pageSize, (index + 1) * pageSize)
+            .map((row) => ({
+                ...row,
+                date: formatDate(row.at),
+                hasConflict: conflicts.has(row.id),
+            })),
+        hasConflict: conflicts.size > 0,
+        pageNumber: index + 1,
+        pages,
+        hasPrevious: index > 0,
+        hasNext: index + 1 < pages,
+    };
+}

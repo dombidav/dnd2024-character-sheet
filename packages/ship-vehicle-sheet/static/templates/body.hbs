@@ -1,0 +1,234 @@
+<div class="ship-body">
+    {{#if isOverview}}
+    <div class="ship-heading">
+        <h2>Overview</h2>
+        {{#if isEditing}}
+        <button type="button" data-action="shipEdit" data-kind="details">Ship details</button>
+        {{/if}}
+    </div>
+    <div class="ship-columns">
+        <section class="ship-panel">
+            <div class="ship-heading">
+                <h3>Ship condition</h3>
+                {{#if isEditing}}<button type="button" data-action="shipEdit" data-section="components">Add component</button>{{/if}}
+            </div>
+            {{#each components}}
+            <div class="ship-component">
+                <div class="ship-heading">
+                    <strong>{{name}}</strong>
+                    <div class="ship-row-actions">
+                        {{#if @root.canEditShip}}
+                        <button type="button" data-action="shipEdit" data-section="components" data-row="{{id}}">
+                            {{#if @root.isEditing}}Edit{{else}}Set HP{{/if}}
+                        </button>
+                        {{/if}}
+                        {{#if @root.isEditing}}{{#if canRemove}}
+                        <button type="button" data-action="shipRemove" data-section="components" data-row="{{id}}" aria-label="Remove {{name}}">
+                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                        </button>
+                        {{/if}}{{/if}}
+                    </div>
+                </div>
+                {{#if hasMax}}
+                <div class="ship-stat-line"><span><strong>{{hp}}</strong> / {{maxHp}} HP</span><span>AC {{ac}}</span><span>DT {{dt}}</span></div>
+                <progress value="{{hp}}" max="{{maxHp}}" aria-label="{{name}} hit points"></progress>
+                {{else}}
+                <p class="ship-muted">Set maximum HP in Edit.</p>
+                {{/if}}
+            </div>
+            {{else}}
+            <p class="ship-muted">No components recorded.</p>
+            {{/each}}
+        </section>
+        <div class="ship-stack">
+            <section class="ship-panel">
+                <div class="ship-heading">
+                    <h3>Crew & stations</h3><button type="button" data-action="shipView" data-view="crew">Crew</button>
+                </div>
+                <p><strong>{{crew.active}}</strong> active · {{crew.assigned}} assigned · {{crew.free}} free</p>
+                {{#if crew.isOverAssigned}}<p class="ship-alert">Assignments exceed active sailors.</p>{{/if}}
+                <ul class="ship-compact-list">
+                {{#each stations}}
+                    <li><span>{{name}} <small>{{assigned}} / {{required}}</small></span><span>{{status}}</span></li>
+                {{else}}
+                    <li>No stations recorded.</li>
+                {{/each}}
+                </ul>
+            </section>
+            <section class="ship-panel">
+                <div class="ship-heading">
+                    <h3>Cargo load</h3>
+                    <button type="button" data-action="shipView" data-view="cargo">Cargo</button>
+                </div>
+                <p><strong>{{load.totalKg}}</strong> / {{load.capacity}} kg · {{load.loadLabel}}</p>
+                <p class="{{#if load.isOverloaded}}ship-alert{{else}}ship-muted{{/if}}">{{load.status}}</p>
+                <p>{{load.aboard}} people aboard</p>
+            </section>
+        </div>
+    </div>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Recent activity</h3><button type="button" data-action="shipView" data-view="log">Log</button></div>
+        <ul class="ship-compact-list">
+            {{#each recent}}
+            <li><span>{{summary}}</span><small>{{date}}</small></li>
+            {{else}}
+            <li class="ship-muted">No activity recorded.</li>
+            {{/each}}
+        </ul>
+    </section>
+    {{/if}}
+
+    {{#if isCrew}}
+    <div class="ship-heading"><h2>Crew</h2>
+        {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="battle" {{#unless stations.length}}disabled{{/unless}}>Apply Battle Stations</button>{{/if}}
+    </div>
+    <p class="ship-inline-summary"><strong>{{crew.active}} active</strong> · {{crew.assigned}} assigned · {{crew.free}} free · {{crew.incapacitated}} incapacitated</p>
+    {{#if crew.isOverAssigned}}<p class="ship-alert">Release assignments to bring the crew back within its active headcount.</p>{{/if}}
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Sailor groups</h3>
+            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="sailors">Add group</button>{{/if}}
+        </div>
+        <ul class="ship-rows">
+            {{#each sailors}}
+            <li>
+                <div><strong>{{name}}</strong><small>{{active}} active / {{count}} aboard · {{incapacitated}} incapacitated</small></div>
+                <div class="ship-row-actions">
+                    {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="sailors" data-row="{{id}}">Edit</button>{{/if}}
+                    {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="sailors" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}
+                </div>
+            </li>
+            {{else}}
+            <li class="ship-muted">No sailors recorded.</li>
+            {{/each}}
+        </ul>
+    </section>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Officers & specialists</h3>
+            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="officers">Add person</button>{{/if}}
+        </div>
+        <ul class="ship-rows">
+            {{#each officers}}
+            <li>
+                <div><strong>{{name}}</strong><small>{{role}}{{#if specialty}} · {{specialty}}{{/if}}{{#if station}} · {{station}}{{else}} · Unassigned{{/if}}</small></div>
+                <div class="ship-row-actions">
+                    {{#if canOpen}}<button type="button" data-action="shipActor" data-actor="{{actorId}}">Open Actor</button>{{/if}}
+                    {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="officers" data-row="{{id}}">Edit</button>{{/if}}
+                    {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="officers" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}
+                </div>
+            </li>
+            {{else}}
+            <li class="ship-muted">No officers or specialists recorded.</li>
+            {{/each}}
+        </ul>
+    </section>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Stations</h3>
+            {{#if isEditing}}<button type="button" data-action="shipEdit" data-section="stations">Add station</button>{{/if}}
+        </div>
+        <ul class="ship-rows">
+            {{#each stations}}
+            <li>
+                <div><strong>{{name}}</strong><small>{{assigned}} / {{required}} sailors · {{status}}{{#if lead}} · {{lead}}{{/if}}{{#if @root.isEditing}} · Preset {{preset}}{{/if}}</small></div>
+                <div class="ship-row-actions">
+                    {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="stations" data-row="{{id}}">{{#if @root.isEditing}}Edit{{else}}Assign{{/if}}</button>{{/if}}
+                    {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="stations" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}
+                </div>
+            </li>
+            {{else}}
+            <li class="ship-muted">No stations recorded.</li>
+            {{/each}}
+        </ul>
+    </section>
+    {{/if}}
+
+    {{#if isCargo}}
+    <div class="ship-heading"><h2>Cargo & Passengers</h2></div>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Total load</h3><strong>{{load.loadLabel}}</strong></div>
+        <p><strong>{{load.totalKg}}</strong> / {{load.capacity}} kg · {{load.aboard}} people aboard</p>
+        <p class="ship-muted">{{load.cargoKg}} kg goods · {{load.peopleKg}} kg people and gear · {{load.mountedKg}} kg mounted components</p>
+        <p class="{{#if load.isOverloaded}}ship-alert{{else}}ship-muted{{/if}}">{{load.status}}</p>
+    </section>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Manifest</h3>
+            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="cargo">Add cargo</button>{{/if}}
+        </div>
+        <div class="ship-filters">
+            <input type="search" name="cargo-text" value="{{cargoFilter.text}}" placeholder="Search cargo" aria-label="Search cargo">
+            <select name="cargo-category" aria-label="Cargo category">
+                <option value="">All categories</option>
+                {{#each categories}}<option value="{{value}}" {{#if isSelected}}selected{{/if}}>{{value}}</option>{{/each}}
+            </select>
+            <button type="button" data-action="shipFilter">Filter</button>
+            <button type="button" data-action="shipClear">Clear</button>
+        </div>
+        <ul class="ship-rows">
+            {{#each cargo}}
+            <li>
+                <div><strong>{{name}}</strong><small>{{category}} · {{quantity}} {{unit}} · {{totalKg}} kg{{#if note}} · {{note}}{{/if}}</small></div>
+                <div class="ship-row-actions">
+                    {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="cargo" data-row="{{id}}">Edit</button>{{/if}}
+                    {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="cargo" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}
+                </div>
+            </li>
+            {{else}}
+            <li class="ship-muted">No matching cargo.</li>
+            {{/each}}
+        </ul>
+    </section>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Passengers</h3>
+            {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="passengers">Add passengers</button>{{/if}}
+        </div>
+        <ul class="ship-rows">
+            {{#each passengers}}
+            <li>
+                <div><strong>{{name}}</strong><small>{{count}} aboard · {{kgTotal}} kg total{{#if destination}} · {{destination}}{{/if}}</small></div>
+                <div class="ship-row-actions">
+                    {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-section="passengers" data-row="{{id}}">Edit</button>{{/if}}
+                    {{#if @root.isEditing}}<button type="button" data-action="shipRemove" data-section="passengers" data-row="{{id}}" aria-label="Disembark {{name}}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i></button>{{/if}}
+                </div>
+            </li>
+            {{else}}
+            <li class="ship-muted">No passengers aboard.</li>
+            {{/each}}
+        </ul>
+    </section>
+    {{/if}}
+
+    {{#if isLog}}
+    <div class="ship-heading"><h2>Log</h2>
+        {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="note">Add public note</button>{{/if}}
+    </div>
+    {{#if log.hasConflict}}<p class="ship-alert">Overlapping edits are recorded below. Review the current ship values before recording any correction.</p>{{/if}}
+    <section class="ship-panel">
+        <div class="ship-filters">
+            <input type="search" name="log-text" value="{{logFilter.text}}" placeholder="Search log" aria-label="Search log">
+            <select name="log-scope" aria-label="Log category"><option value="">All categories</option>
+                {{#each scopes}}<option value="{{value}}" {{#if isSelected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+            <input type="search" name="log-user" value="{{logFilter.user}}" placeholder="Author" aria-label="Author">
+            <label>From <input type="date" name="log-since" value="{{logFilter.since}}"></label>
+            <label>To <input type="date" name="log-until" value="{{logFilter.until}}"></label>
+            <button type="button" data-action="shipFilter">Filter</button>
+            <button type="button" data-action="shipClear">Clear</button>
+        </div>
+        <ul class="ship-rows ship-log-rows">
+            {{#each log.rows}}
+            <li>
+                <details>
+                    <summary>{{summary}}{{#if hasConflict}} <strong class="ship-conflict">Overlapping edit</strong>{{/if}}</summary>
+                    <p>{{detail}}</p>
+                </details>
+                <small>{{user}} · {{date}}</small>
+            </li>
+            {{else}}
+            <li class="ship-muted">No matching events.</li>
+            {{/each}}
+        </ul>
+        {{#if log.hasPrevious}}<button type="button" data-action="shipPage" data-dir="previous">Previous</button>{{/if}}
+        <span class="ship-page">Page {{log.pageNumber}} / {{log.pages}}</span>
+        {{#if log.hasNext}}<button type="button" data-action="shipPage" data-dir="next">Next</button>{{/if}}
+    </section>
+    {{/if}}
+</div>

@@ -4,12 +4,16 @@ on:
     push:
         tags:
             - 'v*'
+            - 'paper-character-sheet-v*'
+            - 'ship-vehicle-sheet-v*'
+            - 'echoes-of-mystra-tweeks-v*'
 
 permissions:
     contents: read
 
 concurrency:
-    group: release-${{ github.ref }}
+    # Serialize each module's channel updates without cancelling another module's queued release.
+    group: release-${{ startsWith(github.ref_name, 'ship-vehicle-sheet-v') && 'ship-vehicle-sheet' || startsWith(github.ref_name, 'echoes-of-mystra-tweeks-v') && 'echoes-of-mystra-tweeks' || 'paper-character-sheet' }}
     cancel-in-progress: false
 
 jobs:
@@ -37,14 +41,58 @@ jobs:
               run: npm run check
 
             - name: Build and package the tagged version
+              id: package
               run: npm run release:package
 
-            # Publish only after both assets have uploaded successfully to the draft.
+            # Versioned assets stay immutable after publication. A retry can finish a draft.
             - name: Publish the GitHub Release
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   GH_REPO: ${{ github.repository }}
                   RELEASE_TAG: ${{ github.ref_name }}
+                  RELEASE_ARCHIVE: ${{ steps.package.outputs.archive }}
+                  RELEASE_MANIFEST: ${{ steps.package.outputs.manifest }}
               run: |
-                  gh release create "$RELEASE_TAG" releases/*.zip dist/module/module.json --verify-tag --generate-notes --draft
-                  gh release edit "$RELEASE_TAG" --draft=false
+                  if state=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
+                    if [ "$state" = false ]; then
+                      echo 'Versioned release already published; keeping its assets.'
+                      exit 0
+                    fi
+                    gh release upload "$RELEASE_TAG" "$RELEASE_ARCHIVE" "$RELEASE_MANIFEST" --clobber
+                  else
+                    gh release create "$RELEASE_TAG" "$RELEASE_ARCHIVE" "$RELEASE_MANIFEST" --verify-tag --generate-notes --draft
+                  fi
+                  gh release edit "$RELEASE_TAG" --draft=false --latest=false
+
+            - name: Update this module's stable Foundry manifest
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_REPO: ${{ github.repository }}
+                  RELEASE_CHANNEL: ${{ steps.package.outputs.channel }}
+                  RELEASE_MANIFEST: ${{ steps.package.outputs.manifest }}
+                  RELEASE_COMMIT: ${{ github.sha }}
+              run: |
+                  if state=$(gh release view "$RELEASE_CHANNEL" --json isDraft --jq '.isDraft' 2>/dev/null); then
+                    if [ "$state" = true ]; then
+                      gh release upload "$RELEASE_CHANNEL" "$RELEASE_MANIFEST" --clobber
+                      gh release edit "$RELEASE_CHANNEL" --draft=false --prerelease --latest=false
+                      exit 0
+                    fi
+                    gh release download "$RELEASE_CHANNEL" --pattern module.json --output "$RUNNER_TEMP/current-module.json"
+                    # A retry of an older version must never downgrade the update channel.
+                    if ! node --import tsx scripts/update-release-channel/update-release-channel.ts "$RUNNER_TEMP/current-module.json" "$RELEASE_MANIFEST"; then
+                      exit 1
+                    fi
+                    gh release upload "$RELEASE_CHANNEL" "$RELEASE_MANIFEST" --clobber
+                  else
+                    gh release create "$RELEASE_CHANNEL" "$RELEASE_MANIFEST" --target "$RELEASE_COMMIT" --title "$RELEASE_CHANNEL" --notes 'Mutable Foundry update manifest; versioned ZIPs are in the individual module releases.' --prerelease --latest=false
+                  fi
+
+            # Only advance the legacy URL after the channel guard accepts this version.
+            - name: Preserve the legacy character-sheet installer URL
+              if: steps.package.outputs.module == 'paper-character-sheet'
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_REPO: ${{ github.repository }}
+                  RELEASE_TAG: ${{ github.ref_name }}
+              run: gh release edit "$RELEASE_TAG" --latest=true

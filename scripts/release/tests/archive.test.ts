@@ -5,6 +5,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createArchive } from '../archive.ts';
 import { createManifest, verifyManifest } from '../manifest.ts';
+import { getReleaseModule } from '../modules.ts';
 
 describe('module archive', () => {
     let root: string;
@@ -91,5 +92,15 @@ describe('module archive', () => {
         await expect(verifyManifest(directory, '1.2.4')).rejects.toThrow(
             'does not match',
         );
+    });
+
+    it('rejects a build belonging to another module', async () => {
+        await expect(
+            verifyManifest(
+                directory,
+                '1.2.3',
+                getReleaseModule('ship-vehicle-sheet'),
+            ),
+        ).rejects.toThrow('does not match');
     });
 });

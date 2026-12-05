@@ -1,6 +1,15 @@
+import { type default as SourceManifest } from '../../packages/paper-character-sheet/static/module.json';
+
 export interface ReleaseUrls {
     manifest?: string;
     download?: string;
+}
+
+/** One independently built and published Foundry module (tooling only). */
+export interface ReleaseModule {
+    key: string;
+    manifest: typeof SourceManifest;
+    hasIndependentVersion?: boolean;
 }
 
 /**

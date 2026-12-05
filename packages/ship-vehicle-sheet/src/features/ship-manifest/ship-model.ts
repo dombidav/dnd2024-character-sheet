@@ -1,0 +1,192 @@
+import { MODULE_ID } from '../../module-id.ts';
+import { type ShipState } from './ship.types.js';
+
+export const SHIP_SUBTYPE = `${MODULE_ID}.ship`;
+
+export function registerShipModel(): void {
+    const { ArrayField, NumberField, ObjectField, SchemaField, StringField } =
+        foundry.data.fields;
+    const text = (initial = '') =>
+        new StringField({ required: true, nullable: false, initial });
+    const quantity = (
+        initial = 0,
+        isInteger = false,
+        min = 0,
+        max = 1_000_000_000,
+    ) =>
+        new NumberField<number, number, true, false, true>({
+            required: true,
+            nullable: false,
+            initial,
+            min,
+            max,
+            integer: isInteger,
+        });
+    const receipt = () =>
+        new SchemaField({
+            id: text(),
+            at: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
+            user: text(),
+            scope: text(),
+            previous: text(),
+            summary: text(),
+            detail: text(),
+        });
+
+    class ShipModel extends foundry.abstract.TypeDataModel<
+        foundry.documents.Actor,
+        ReturnType<typeof shipSchema>
+    > {
+        static override defineSchema() {
+            return shipSchema();
+        }
+
+        // D&D5e writes levels here during Active Effect preparation.
+        conditions: Record<string, number> = {};
+
+        override prepareBaseData(): void {
+            super.prepareBaseData();
+            this.conditions = {};
+        }
+    }
+
+    function shipSchema() {
+        return {
+            // D&D5e can inspect source attributes when a selected token receives chat damage.
+            // Hull stats stay separate from the creature HP workflow.
+            attributes: new ObjectField({
+                required: true,
+                nullable: false,
+                initial: {},
+            }),
+            kind: text('Sailing ship'),
+            captain: text(),
+            capacityKg: quantity(),
+            baseQuality: quantity(0, true, -10, 10),
+            components: new ArrayField(
+                new SchemaField({
+                    id: text(),
+                    name: text(),
+                    hp: quantity(0, true),
+                    maxHp: quantity(0, true),
+                    ac: quantity(0, true),
+                    dt: quantity(0, true),
+                    kg: quantity(),
+                }),
+                {
+                    initial: [
+                        {
+                            id: 'hull',
+                            name: 'Hull',
+                            hp: 0,
+                            maxHp: 0,
+                            ac: 0,
+                            dt: 0,
+                            kg: 0,
+                        },
+                        {
+                            id: 'sails',
+                            name: 'Sails',
+                            hp: 0,
+                            maxHp: 0,
+                            ac: 0,
+                            dt: 0,
+                            kg: 0,
+                        },
+                        {
+                            id: 'helm',
+                            name: 'Helm',
+                            hp: 0,
+                            maxHp: 0,
+                            ac: 0,
+                            dt: 0,
+                            kg: 0,
+                        },
+                    ],
+                },
+            ),
+            sailors: new ArrayField(
+                new SchemaField({
+                    id: text(),
+                    name: text(),
+                    count: quantity(1, true),
+                    incapacitated: quantity(0, true),
+                    kgPerSailor: quantity(100),
+                }),
+            ),
+            officers: new ArrayField(
+                new SchemaField({
+                    id: text(),
+                    name: text(),
+                    actorId: text(),
+                    role: text(),
+                    specialty: text(),
+                    stationId: text(),
+                    kg: quantity(),
+                }),
+            ),
+            stations: new ArrayField(
+                new SchemaField({
+                    id: text(),
+                    name: text(),
+                    required: quantity(0, true),
+                    assigned: quantity(0, true),
+                    preset: quantity(0, true),
+                }),
+                {
+                    initial: [
+                        {
+                            id: 'sails',
+                            name: 'Sails',
+                            required: 6,
+                            assigned: 0,
+                            preset: 0,
+                        },
+                        {
+                            id: 'helm',
+                            name: 'Helm',
+                            required: 2,
+                            assigned: 0,
+                            preset: 0,
+                        },
+                    ],
+                },
+            ),
+            cargo: new ArrayField(
+                new SchemaField({
+                    id: text(),
+                    name: text(),
+                    category: text('Goods'),
+                    quantity: quantity(1),
+                    unit: text('units'),
+                    kgPerUnit: quantity(),
+                    note: text(),
+                }),
+            ),
+            passengers: new ArrayField(
+                new SchemaField({
+                    id: text(),
+                    name: text(),
+                    count: quantity(1, true),
+                    kgTotal: quantity(),
+                    destination: text(),
+                }),
+            ),
+            revisions: new SchemaField({
+                ship: text(),
+                crew: text(),
+                cargo: text(),
+                note: text(),
+            }),
+            recent: new ArrayField(receipt()),
+        };
+    }
+
+    CONFIG.Actor.dataModels[SHIP_SUBTYPE] = ShipModel;
+}
+
+export function getShipState(actor: foundry.documents.Actor): ShipState {
+    if (actor.type !== SHIP_SUBTYPE) throw new Error('Expected a Ship Actor.');
+    // Foundry selects system data by the subtype we registered at init.
+    return actor.system as unknown as ShipState;
+}

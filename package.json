@@ -11,7 +11,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace @template/module",
+    "build": "npm run build --workspaces --if-present",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces && npm run check:examples",
     "check:examples": "tsx scripts/check-examples/check-examples.ts",
     "lint": "eslint . && tsx scripts/check-boolean-names/check-boolean-names.ts",
@@ -22,7 +22,17 @@
     "release:package": "tsx scripts/package-release/package-release.ts",
     "release:patch": "tsx scripts/release/release.ts patch",
     "release:minor": "tsx scripts/release/release.ts minor",
-    "release:major": "tsx scripts/release/release.ts major"
+    "release:major": "tsx scripts/release/release.ts major",
+    "publish": "npm run publish:paper-character-sheet",
+    "build:paper-character-sheet": "npm run build --workspace @template/paper-character-sheet",
+    "test:paper-character-sheet": "npm run test --workspace @template/paper-character-sheet",
+    "publish:paper-character-sheet": "tsx scripts/release/release.ts patch paper-character-sheet",
+    "build:ship-vehicle-sheet": "npm run build --workspace @template/ship-vehicle-sheet",
+    "test:ship-vehicle-sheet": "npm run test --workspace @template/ship-vehicle-sheet",
+    "publish:ship-vehicle-sheet": "tsx scripts/release/release.ts patch ship-vehicle-sheet",
+    "build:echoes-of-mystra-tweeks": "npm run build --workspace @template/echoes-of-mystra-tweeks",
+    "test:echoes-of-mystra-tweeks": "npm run test --workspace @template/echoes-of-mystra-tweeks",
+    "publish:echoes-of-mystra-tweeks": "tsx scripts/release/release.ts patch echoes-of-mystra-tweeks"
   },
   "overrides": {
     "@dfreds/foundry-types": {

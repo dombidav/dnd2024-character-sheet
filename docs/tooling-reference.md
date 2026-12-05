@@ -8,12 +8,16 @@ These exported helpers are development tools, not workspace runtime APIs. Keep t
 
 | Function | Purpose |
 | --- | --- |
-| `createManifest(version, urls?)` | Read source manifest metadata, validate stable version/ID/URL templates, and construct the output manifest with the requested version. |
-| `verifyManifest(directory, version)` | Read the built manifest and entry point; reject mismatched version, ID, or module entry. |
+| `createManifest(version, urls?, target?)` | Read source manifest metadata, validate stable version/ID/URL templates, and construct the output manifest with the requested version. |
+| `verifyManifest(directory, version, target?)` | Read the built manifest and entry point; reject mismatched version, ID, or module entry. |
 | `createArchive(directory, destination)` | Collect permitted distributable files, reject development files/symlinks, exclusively create a ZIP, return its byte count. |
 | `run(command, args, cwd, isQuiet?)` | Synchronous child process with hidden Windows window; throw on spawn/nonzero exit errors. |
 | `npm(args, cwd, isQuiet?)` | Run the current npm CLI through the current Node executable, using `npm_execpath`. |
-| `createReleaseMetadata(repository, tag, version)` | Require a matching stable tag and root version; derive GitHub manifest/download URLs and the archive filename. |
+| `createReleaseMetadata(repository, tag, version)` | Resolve a module-specific tag against its version and derive the stable channel, versioned download URL, and archive filename. |
+| `getReleaseModule(key?)` | Resolve a known build/release target; default to Paper Character Sheet, reject unknown names. |
+| `getTaggedModule(tag, version)` | Select a module from its stable release tag. Ship uses its source manifest version and legacy `v<version>` tags select Paper. |
+| `createModuleBuild(key)` | Create an isolated Vite configuration with common production settings. |
+| `validateChannelUpdate(current, next)` | Reject malformed/cross-module manifests and channel downgrades; allow same-version retries. |
 | `requireReleaseBranch(root, branch)` | Enforce an exact branch or any attached branch for `*`; skip checks for `null`. |
 | `createReleasePushPlan(root, config)` | Resolve branch/tag policy and the named Git remote before version changes; return null for local-only releases. |
 | `pushRelease(root, plan, tag)` | Push explicit branch/tag refs atomically when both are enabled; never follow unrelated tags or force updates. |

@@ -32,7 +32,7 @@ For a one-time lifecycle callback:
 
 ```ts
 import { HooksUtils } from '@template/foundry-core';
-import { settings } from '../../packages/module/src/settings.ts';
+import { settings } from '../../packages/paper-character-sheet/src/settings.ts';
 
 export const cancelRegistration = HooksUtils.once('init', () => {
     settings.register();

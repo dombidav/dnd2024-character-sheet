@@ -1,0 +1,20 @@
+<nav class="ship-navigation" aria-label="Ship manifest">
+    <div class="ship-tabs">
+        {{#each shipTabs}}
+        <button type="button" class="{{#if isActive}}ship-active-tab{{/if}}"
+                aria-pressed="{{#if isActive}}true{{else}}false{{/if}}"
+                data-action="shipView" data-view="{{key}}">{{label}}</button>
+        {{/each}}
+    </div>
+    <div class="ship-window-actions">
+        <button type="button" data-action="shipTheme" aria-label="Switch to {{#if isDark}}light{{else}}dark{{/if}} theme">
+            <i class="fa-solid {{#if isDark}}fa-sun{{else}}fa-moon{{/if}}" aria-hidden="true"></i>
+        </button>
+        {{#if canEditShip}}
+        <button type="button" data-action="shipMode" aria-pressed="{{#if isEditing}}true{{else}}false{{/if}}">
+            <i class="fa-solid {{#if isEditing}}fa-lock-open{{else}}fa-pen{{/if}}" aria-hidden="true"></i>
+            {{#if isEditing}}Edit mode{{else}}Play mode{{/if}}
+        </button>
+        {{/if}}
+    </div>
+</nav>
