@@ -4,6 +4,7 @@ import {
     type ShipAction,
     type ShipCombat,
     type ShipWeapon,
+    type WeaponAmmo,
 } from './combat.types.js';
 
 export const initialCombat: ShipCombat = {
@@ -28,6 +29,64 @@ export function weaponDamage(weapon: ShipWeapon, target: string): string {
     if (weapon.payload === 'Chain Shot')
         return target === 'Sails' ? '5d10' : '1d10';
     return weapon.kind === 'Cannon' ? '4d10' : '2d10';
+}
+
+export function weaponProfiles(weapon: ShipWeapon): WeaponAmmo[] {
+    const profiles = weapon.ammunition ?? [];
+    if (
+        !weapon.ammoId ||
+        profiles.some(({ cargoId }) => cargoId === weapon.ammoId)
+    )
+        return profiles;
+    return [
+        { cargoId: weapon.ammoId, payload: weapon.payload ?? 'Standard' },
+        ...profiles,
+    ];
+}
+
+export function crewCommitted(combat: ShipCombat, stationId: string): number {
+    return (combat.shots ?? []).reduce(
+        (count, shot) =>
+            shot.stationId === stationId ? count + shot.crew : count,
+        0,
+    );
+}
+
+export function prepareWeaponFire(
+    ship: ShipState,
+    weapon: ShipWeapon,
+): ShipCombat {
+    const combat = getCombat(ship);
+    if (!combat.isOpen) throw new Error('Start a ship turn first.');
+    if (!ship.components.find(({ id }) => id === weapon.componentId)?.hp)
+        throw new Error('This weapon is out of action.');
+    if (
+        combat.shots?.some(
+            ({ componentId }) => componentId === weapon.componentId,
+        )
+    )
+        throw new Error('This weapon already fired this turn.');
+    const station = ship.stations.find(({ id }) => id === weapon.stationId);
+    if (
+        !station ||
+        !ship.officers.some(({ stationId }) => stationId === station.id)
+    )
+        throw new Error('Assign an officer to the weapon station.');
+    const crew = weapon.crew ?? 2;
+    if (
+        crewTotals(ship).isOverAssigned ||
+        station.assigned - crewCommitted(combat, station.id) < crew
+    )
+        throw new Error(
+            `The station needs ${crew} more available sailors for this weapon.`,
+        );
+    const action = weapon.kind === 'Cannon' ? 'cannons' : 'ballistas';
+    if (!combat.used.includes(action)) return spendShipAction(ship, action);
+    if (!combat.shots?.some((shot) => shot.kind === weapon.kind))
+        throw new Error(
+            'That firing action was already used. Start a new ship turn to fire again.',
+        );
+    return combat;
 }
 
 export function shipActionLimit(active: number): number {

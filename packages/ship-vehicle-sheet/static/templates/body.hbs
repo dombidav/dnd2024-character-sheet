@@ -278,8 +278,6 @@
         {{#if canEditShip}}
         <div class="ship-row-actions">
             {{#if canMove}}<button type="button" data-action="shipCombat" data-kind="move">Move</button>{{/if}}
-            {{#if canCannons}}<button type="button" data-action="shipCombat" data-kind="cannons">Fire cannons</button>{{/if}}
-            {{#if canBallistas}}<button type="button" data-action="shipCombat" data-kind="ballistas">Fire ballistas</button>{{/if}}
             {{#if canReassign}}<button type="button" data-action="shipCombat" data-kind="reassign">Reassign crew</button>{{/if}}
             <button type="button" data-action="shipView" data-view="maintenance">Damage Control</button>
         </div>
@@ -300,12 +298,36 @@
         {{/if}}
     </section>
     <section class="ship-panel">
-        <h3>Armament</h3>
+        <div class="ship-heading"><h3>Armament</h3>{{#if isGm}}<div class="ship-row-actions">
+            <button type="button" data-action="shipCombat" data-kind="add-cannon">Add light cannon</button>
+            <button type="button" data-action="shipCombat" data-kind="add-ballista">Add light ballista</button>
+        </div>{{/if}}</div>
         <ul class="ship-rows">{{#each armament}}
-            <li><div><strong>{{name}}</strong><small>{{hp}} / {{maxHp}} HP{{#if weapon}} · {{weapon.kind}} · {{weapon.position}} · {{weapon.arc}} · {{weapon.normalRange}} / {{weapon.longRange}} ft{{/if}}</small></div>
-            {{#if @root.isGm}}<button type="button" data-action="shipCombat" data-kind="weapon" data-row="{{id}}" aria-label="Configure {{name}}">Configure</button>{{/if}}</li>
-        {{else}}<li class="ship-muted">Add weapon components in Overview first.</li>{{/each}}</ul>
+            <li><div><strong>{{name}}</strong><small>{{hp}} / {{maxHp}} HP{{#if weapon}} · {{weapon.kind}}{{#if weapon.position}} · {{weapon.position}}{{/if}}{{#if weapon.arc}} · {{weapon.arc}}{{/if}} · {{weapon.normalRange}} / {{weapon.longRange}} ft{{/if}}</small>
+                {{#if weapon}}<small>{{#if station}}{{station}}{{else}}No station{{/if}} · {{sailorNeed}} sailors{{#if hasFired}} · Fired{{/if}}</small>{{/if}}
+            </div>
+            <div class="ship-row-actions">
+                {{#if @root.isGm}}<button type="button" data-action="shipCombat" data-kind="weapon" data-row="{{id}}" aria-label="Configure {{name}}">Configure</button>
+                    {{#if weapon}}<button type="button" data-action="shipCombat" data-kind="ammo" data-row="{{id}}" aria-label="Ammunition for {{name}}">Ammunition</button>{{/if}}
+                {{/if}}
+                {{#if @root.canEditShip}}{{#if canFire}}<button type="button" data-action="shipCombat" data-kind="fire" data-row="{{id}}" aria-label="Fire {{name}}">Fire</button>{{/if}}{{/if}}
+            </div></li>
+        {{else}}<li class="ship-muted">No weapons mounted.</li>{{/each}}</ul>
     </section>
+    {{#if shots.length}}
+    <section class="ship-panel"><h3>Shots this turn</h3>
+        <ul class="ship-rows">{{#each shots}}
+            <li><div><strong>{{name}}</strong><small>{{ammo}}{{#if note}} · {{note}}{{/if}}</small>
+                {{#if attackFormula}}<small>Attack {{attackFormula}}{{#if hasAttack}} = {{attackTotal}}{{/if}}</small>{{/if}}
+                <small>{{#each damageOptions}}{{label}} {{formula}}{{#unless @last}} · {{/unless}}{{/each}}{{#if damageType}} · {{damageType}}{{/if}}{{#if hasDamage}} · Rolled {{damageTotal}}{{/if}}</small>
+            </div>
+            {{#if @root.canEditShip}}<div class="ship-row-actions">
+                {{#if canRollAttack}}<button type="button" data-action="shipCombat" data-kind="attack" data-row="{{id}}">Roll attack</button>{{/if}}
+                {{#if canRollDamage}}{{#each damageOptions}}<button type="button" data-action="shipCombat" data-kind="{{action}}" data-row="{{../id}}">Roll {{label}}</button>{{/each}}{{/if}}
+            </div>{{/if}}</li>
+        {{/each}}</ul>
+    </section>
+    {{/if}}
     {{/if}}
 
     {{#if isMaintenance}}

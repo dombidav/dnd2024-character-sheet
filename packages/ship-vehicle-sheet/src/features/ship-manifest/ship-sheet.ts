@@ -422,6 +422,9 @@ export function registerShipSheet(): void {
                 const actionsLeft = Math.max(0, limit - combat.used.length);
                 const movement = combatMovement(ship);
                 const isMoving = combat.isOpen && combat.used.includes('move');
+                const fired = new Set(
+                    combat.shots?.map(({ componentId }) => componentId),
+                );
                 return {
                     ...common,
                     isCombat: true,
@@ -437,14 +440,6 @@ export function registerShipSheet(): void {
                         !isMoving &&
                         movement.speed > 0 &&
                         isStationReady(ship, 'sails'),
-                    canCannons:
-                        combat.isOpen &&
-                        !!actionsLeft &&
-                        !combat.used.includes('cannons'),
-                    canBallistas:
-                        combat.isOpen &&
-                        !!actionsLeft &&
-                        !combat.used.includes('ballistas'),
                     canReassign:
                         combat.isOpen &&
                         !!actionsLeft &&
@@ -470,13 +465,44 @@ export function registerShipSheet(): void {
                         .filter(
                             ({ id }) => !['hull', 'sails', 'helm'].includes(id),
                         )
-                        .map((component) => ({
-                            ...component,
-                            weapon: combat.weapons.find(
+                        .map((component) => {
+                            const weapon = combat.weapons.find(
                                 ({ componentId }) =>
                                     componentId === component.id,
-                            ),
-                        })),
+                            );
+                            const hasFired =
+                                combat.isOpen && fired.has(component.id);
+                            return {
+                                ...component,
+                                weapon,
+                                hasFired,
+                                canFire:
+                                    !!weapon &&
+                                    combat.isOpen &&
+                                    !hasFired &&
+                                    component.hp > 0,
+                                sailorNeed: weapon?.crew ?? 2,
+                                station:
+                                    weapon &&
+                                    ship.stations.find(
+                                        ({ id }) => id === weapon.stationId,
+                                    )?.name,
+                            };
+                        }),
+                    shots: combat.shots?.map((shot) => ({
+                        ...shot,
+                        canRollAttack:
+                            !!shot.attackFormula && shot.attackTotal === null,
+                        canRollDamage: shot.damageTotal === null,
+                        hasAttack: shot.attackTotal !== null,
+                        hasDamage: shot.damageTotal !== null,
+                        damageOptions: shot.damageOptions.map(
+                            (option, index) => ({
+                                ...option,
+                                action: `damage-${index}`,
+                            }),
+                        ),
+                    })),
                 };
             }
             if (this.#view === 'maintenance') {
@@ -629,6 +655,7 @@ export function registerShipSheet(): void {
                         change,
                         foundry.utils.randomID(),
                     );
+                    await change.afterCommit?.();
                 }
             } catch (error) {
                 ui.notifications?.warn(

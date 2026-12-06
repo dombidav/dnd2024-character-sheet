@@ -19,6 +19,38 @@ export interface ShipWeapon {
     normalRange: number;
     longRange: number;
     payload?: WeaponPayload;
+    crew?: number;
+    attackFormula?: string;
+    damageFormula?: string;
+    damageType?: string;
+    ammunition?: WeaponAmmo[];
+}
+
+export interface WeaponAmmo {
+    cargoId: string;
+    payload: WeaponPayload;
+    damageFormula?: string;
+}
+
+export interface ShotDamage {
+    label: string;
+    formula: string;
+}
+
+export interface WeaponShot {
+    id: string;
+    componentId: string;
+    stationId: string;
+    kind: WeaponKind;
+    crew: number;
+    name: string;
+    ammo: string;
+    attackFormula: string;
+    damageOptions: ShotDamage[];
+    damageType: string;
+    note: string;
+    attackTotal: number | null;
+    damageTotal: number | null;
 }
 
 export interface ShipCombat {
@@ -34,4 +66,5 @@ export interface ShipCombat {
     turns: number;
     moveSpeed: number;
     weapons: ShipWeapon[];
+    shots?: WeaponShot[];
 }

@@ -116,6 +116,7 @@ export interface ShipChange {
     isGmOnly?: boolean;
     relatedScopes?: readonly ShipScope[];
     undoOf?: string;
+    afterCommit?: () => Promise<unknown>;
 }
 
 export interface FieldChoice {
@@ -127,7 +128,7 @@ export interface EditorField {
     name: string;
     label: string;
     value: string | number;
-    kind?: 'text' | 'decimal' | 'integer' | 'select' | 'multi' | 'textarea';
+    kind?: 'text' | 'decimal' | 'integer' | 'select' | 'textarea';
     suggestions?: readonly string[];
     min?: number;
     max?: number;

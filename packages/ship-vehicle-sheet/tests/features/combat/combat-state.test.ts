@@ -5,6 +5,8 @@ import {
     shipActionLimit,
     spendShipAction,
     weaponDamage,
+    prepareWeaponFire,
+    weaponProfiles,
 } from '../../../src/features/combat/combat-state.ts';
 import { type ShipState } from '../../../src/features/ship-manifest/ship.types.js';
 import { type ShipWeapon } from '../../../src/features/combat/combat.types.js';
@@ -21,6 +23,51 @@ it('uses active sailor thresholds and prevents repeating a Ship Action', () => {
     ship.combat = spendShipAction(ship, 'move');
     expect(() => spendShipAction(ship, 'move')).toThrow('already used');
     expect(spendShipAction(ship, 'cannons').used).toEqual(['move', 'cannons']);
+});
+
+it('allows two independent cannon shots with four assigned sailors and charges once', () => {
+    const makeWeapon = (componentId: string): ShipWeapon => ({
+        componentId,
+        stationId: 'battery',
+        kind: 'Cannon',
+        crew: 2,
+        ammoId: 'rounds',
+        position: '',
+        arc: '',
+        attack: 4,
+        normalRange: 300,
+        longRange: 1200,
+    });
+    const ship = {
+        combat: { ...initialCombat, isOpen: true },
+        sailors: { count: 6, incapacitated: 0 },
+        stations: [{ id: 'battery', assigned: 4, required: 8 }],
+        officers: [{ stationId: 'battery' }],
+        components: ['a', 'b', 'c'].map((id) => ({ id, hp: 20 })),
+    } as unknown as ShipState;
+    const a = makeWeapon('a');
+    const b = makeWeapon('b');
+    expect(weaponProfiles(a)).toEqual([
+        { cargoId: 'rounds', payload: 'Standard' },
+    ]);
+    ship.combat = {
+        ...prepareWeaponFire(ship, a),
+        shots: [
+            { componentId: 'a', stationId: 'battery', crew: 2, kind: 'Cannon' },
+        ],
+    } as ShipState['combat'];
+    expect(() => prepareWeaponFire(ship, a)).toThrow('already fired');
+    expect(prepareWeaponFire(ship, b).used).toEqual(['cannons']);
+    ship.combat = {
+        ...prepareWeaponFire(ship, b),
+        shots: [
+            ...ship.combat!.shots!,
+            { componentId: 'b', stationId: 'battery', crew: 2, kind: 'Cannon' },
+        ],
+    } as ShipState['combat'];
+    expect(() => prepareWeaponFire(ship, makeWeapon('c'))).toThrow(
+        'available sailors',
+    );
 });
 
 it('alternates diagonal step cost and measures minimum distance between turns', () => {

@@ -102,7 +102,7 @@ export async function ask(
         caption.textContent = spec.label;
         label.append(caption);
         const input =
-            spec.kind === 'select' || spec.kind === 'multi'
+            spec.kind === 'select'
                 ? doc.createElement('select')
                 : spec.kind === 'textarea'
                   ? doc.createElement('textarea')
@@ -110,7 +110,6 @@ export async function ask(
         input.name = spec.name;
         input.required = spec.isRequired ?? false;
         if (input.tagName === 'SELECT') {
-            if (spec.kind === 'multi') input.setAttribute('multiple', '');
             for (const choice of spec.choices ?? []) {
                 const option = doc.createElement('option');
                 option.value = choice.value;
