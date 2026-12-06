@@ -1,5 +1,9 @@
 import { MODULE_ID } from '../../module-id.ts';
 import { getShipState } from './ship-model.ts';
+import {
+    buildLogCorrectionUpdate,
+    getLogCorrections,
+} from './ship-log-corrections.ts';
 import { type ShipUndo } from './ship-undo.types.js';
 import {
     type ShipChange,
@@ -13,6 +17,42 @@ export function readReceipts(actor: foundry.documents.Actor): ShipReceipt[] {
     return value && typeof value === 'object'
         ? Object.values(value as Record<string, ShipReceipt>)
         : [];
+}
+
+export function readReceipt(
+    actor: foundry.documents.Actor,
+    id: string,
+): ShipReceipt | undefined {
+    const log: unknown = actor.getFlag(MODULE_ID, 'log');
+    return log && typeof log === 'object' && Object.hasOwn(log, id)
+        ? (log as Record<string, ShipReceipt>)[id]
+        : undefined;
+}
+
+export function getRevertReceiptId(id: string): string {
+    return `revert-${id}`;
+}
+
+export async function clearShipLog(
+    actor: foundry.documents.Actor,
+): Promise<void> {
+    if (!actor.isOwner || !game.user.isGM)
+        throw new Error('Only a GM can clear the ship log.');
+    const updated = await actor.update({
+        [`flags.${MODULE_ID}.log`]: new foundry.data.operators.ForcedDeletion(),
+        [`flags.${MODULE_ID}.undo`]:
+            new foundry.data.operators.ForcedDeletion(),
+        'system.recent': [],
+    });
+    if (!updated) throw new Error('Foundry did not clear the ship log.');
+}
+
+function readShipValue(actor: foundry.documents.Actor, key: string): unknown {
+    return (
+        foundry.utils.getProperty(actor._source, key) ??
+        foundry.utils.getProperty(actor, key) ??
+        null
+    );
 }
 
 export function hasMatchingRevisions(
@@ -40,9 +80,7 @@ export function canUndoShipChange(
             return false;
     }
     return undo.changes.every(({ key, after: value }) => {
-        const current =
-            foundry.utils.getProperty(actor._source, key) ??
-            foundry.utils.getProperty(actor, key);
+        const current = readShipValue(actor, key);
         const expected = { value };
         const actual = { value: current };
         return (
@@ -63,8 +101,7 @@ export async function commitShipChange(
     if (change.isGmOnly && !game.user.isGM)
         throw new Error('Only a GM can make this change.');
     const current = getShipState(actor);
-    const log: unknown = actor.getFlag(MODULE_ID, 'log');
-    if (log && typeof log === 'object' && Object.hasOwn(log, id)) return;
+    if (readReceipt(actor, id)) return;
     if (!hasMatchingRevisions(revisions, current.revisions, change.watched)) {
         throw new Error(
             'The ship changed while this dialog was open. Reopen it to review the current values.',
@@ -80,6 +117,25 @@ export async function commitShipChange(
             throw new Error(
                 'The saved state changed. The previous operation cannot be safely undone.',
             );
+    }
+    const originalId = change.revertOf ?? change.undoOf;
+    const original = originalId ? readReceipt(actor, originalId) : undefined;
+    if (
+        originalId &&
+        (!original || readReceipt(actor, getRevertReceiptId(originalId)))
+    )
+        throw new Error('This log entry is no longer available to revert.');
+    let update = change.update;
+    if (change.revertOf && original) {
+        const latest = readUndo(actor);
+        const corrections =
+            original.corrections ??
+            (latest?.id === original.id ? getLogCorrections(latest) : []);
+        if (!corrections.length)
+            throw new Error('This log entry has no reversible values.');
+        update = buildLogCorrectionUpdate(corrections, (key) =>
+            readShipValue(actor, key),
+        );
     }
     const receipt: ShipReceipt = {
         id,
@@ -97,14 +153,10 @@ export async function commitShipChange(
         scopes.map((scope) => [`system.revisions.${scope}`, id]),
     );
     let undo: ShipUndo | null = null;
-    if (change.scope !== 'note' && !change.undoOf) {
+    if (change.scope !== 'note' && !originalId) {
         const changes = Object.entries(change.update).map(([key, after]) => ({
             key,
-            before: foundry.utils.deepClone(
-                foundry.utils.getProperty(actor._source, key) ??
-                    foundry.utils.getProperty(actor, key) ??
-                    null,
-            ),
+            before: foundry.utils.deepClone(readShipValue(actor, key)),
             after: foundry.utils.deepClone(after),
         }));
         undo = {
@@ -120,11 +172,13 @@ export async function commitShipChange(
         };
     }
     const updated = await actor.update({
-        ...change.update,
+        ...update,
         ...updatedRevisions,
         'system.recent': [receipt, ...current.recent.slice(0, 4)],
-        [`flags.${MODULE_ID}.log.${id}`]: receipt,
-        ...(change.scope === 'note'
+        [`flags.${MODULE_ID}.log.${id}`]: undo
+            ? { ...receipt, corrections: getLogCorrections(undo) }
+            : receipt,
+        ...(change.scope === 'note' || change.revertOf
             ? {}
             : { [`flags.${MODULE_ID}.undo`]: undo ? [undo] : [] }),
     });

@@ -2,6 +2,7 @@ import { type RationBatch } from '../rations/rations.types.js';
 import { type Voyage } from '../voyage/voyage.types.js';
 import { type ShipCombat } from '../combat/combat.types.js';
 import { type ShipMaintenance } from '../maintenance/maintenance.types.js';
+import { type ShipLogCorrection } from './ship-undo.types.js';
 
 export type ShipView =
     | 'overview'
@@ -81,6 +82,7 @@ export interface ShipReceipt {
     previous: string;
     summary: string;
     detail: string;
+    corrections?: ShipLogCorrection[];
 }
 
 export interface ShipTreasury {
@@ -124,6 +126,7 @@ export interface ShipChange {
     isGmOnly?: boolean;
     relatedScopes?: readonly ShipScope[];
     undoOf?: string;
+    revertOf?: string;
     afterCommit?: () => Promise<unknown>;
 }
 

@@ -467,6 +467,7 @@
     <div class="ship-heading"><h2>Log</h2>
         <div class="ship-row-actions">
             {{#if undo}}<button type="button" data-action="shipUndo">Review undo</button>{{/if}}
+            {{#if canManageLogs}}<button type="button" data-action="shipClearLogs">Clear Logs</button>{{/if}}
             {{#if canEditShip}}<button type="button" data-action="shipEdit" data-kind="note">Add public note</button>{{/if}}
         </div>
     </div>
@@ -491,6 +492,7 @@
                     <p>{{detail}}</p>
                 </details>
                 <small>{{user}} · {{date}}</small>
+                {{#if canRevert}}<button type="button" data-action="shipRevert" data-row="{{id}}" aria-label="Revert {{summary}}">Revert</button>{{/if}}
             </li>
             {{else}}
             <li class="ship-muted">No matching events.</li>

@@ -16,7 +16,7 @@ The **Ship treasury** on Overview records the shared CP, SP, GP and PP balances.
 - **Voyage** saves a single-route draft with pace, speed, danger, and a ration forecast. A GM rolls sea conditions before starting, then again at the configured interval. The GM requests navigation checks, and the linked navigator's owner can roll if they can edit the Ship Actor. The GM reviews each outcome and can record its consequences and delay. Advance the shared clock through the world calendar and settle meals in Rations. Voyage history remains in the Log.
 - **Log** shows public notes and changes made from the sheet. It supports text, category, author and date filters. When two simultaneous saves used the same saved starting value, the Log marks their entries for review. Review current quantities before recording a correction.
 
-A GM can review and undo the last saved state change in the Log. Undo checks the ship revisions and updated values, then restores the affected fields together and keeps both log entries.
+In Edit mode, a GM can use **Clear Logs** to delete the ship's entire log after confirmation, including the recent activity on Overview. A **Revert** button on a supported entry applies the opposite change and adds a new `Reverted …` entry. Refunding a shot returns ammunition to cargo and preserves the shot, crew assignments and published rolls. Reverting quantities applies the opposite amount to the current balance. For other values, the original change can be reverted while its result is still current. **Review undo** remains available for the latest supported operation without individual value corrections.
 
 The sheet opens in Play. An Actor Owner can switch to Edit. Observers can read it. Use a linked token to open the shared Actor from a scene. An unlinked token opens a read-only copy. When the module is disabled in a world, Foundry hides its custom Actor type until it is enabled again.
 
@@ -24,7 +24,7 @@ Click the ship portrait to change the Actor portrait or prototype token image. T
 
 The first food batch starts ration tracking on the current Foundry world day. A GM can also start tracking with an empty stock. Advance the shared clock through the world calendar. The GM can then preview and settle completed days in Rations using the current headcount. Settlement serves edible batches in expiry order and saves stock, the settled day, and the log together. Each person aboard needs one portion per day. Rewinding the world clock preserves the last settled day.
 
-The MVP uses absolute cargo records and confirmations. Automatic transfer between documents, combat consumption, private notes and undo are later work. The native D&D damage, initiative and Activity integrations require separate validation for Ship Actors.
+The native D&D damage, initiative and Activity integrations require separate validation for Ship Actors.
 
 ## Build and package
 

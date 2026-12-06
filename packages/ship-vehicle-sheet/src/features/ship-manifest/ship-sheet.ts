@@ -35,8 +35,16 @@ import {
     seaDueAt,
     voyageEstimate,
 } from '../voyage/voyage-state.ts';
-import { commitShipChange, readReceipts, readUndo } from './ship-commit.ts';
-import { reviewShipUndo } from './ship-undo.ts';
+import {
+    clearShipLog,
+    commitShipChange,
+    getRevertReceiptId,
+    readReceipt,
+    readReceipts,
+    readUndo,
+} from './ship-commit.ts';
+import { getLogCorrections } from './ship-log-corrections.ts';
+import { revertLogEntry, reviewShipUndo } from './ship-undo.ts';
 import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
     addShipNote,
@@ -145,6 +153,8 @@ export function registerShipSheet(): void {
                 shipCombat: ShipManifestSheet.#combat,
                 shipMaintenance: ShipManifestSheet.#maintenance,
                 shipUndo: ShipManifestSheet.#undo,
+                shipRevert: ShipManifestSheet.#revert,
+                shipClearLogs: ShipManifestSheet.#clearLogs,
             },
         };
 
@@ -544,24 +554,48 @@ export function registerShipSheet(): void {
                 };
             }
             const filter = this.#logFilter;
+            const canManageLogs = common.isEditing && game.user.isGM;
+            const receipts = readReceipts(this.actor);
+            const undo =
+                canEditShip && game.user.isGM ? readUndo(this.actor) : null;
+            const latest = undo && readReceipt(this.actor, undo.id);
+            const hasLatestCorrection =
+                undo &&
+                latest &&
+                (latest.corrections ?? getLogCorrections(undo)).length > 0;
+            const log = logPage(
+                receipts,
+                {
+                    ...filter,
+                    since: dateBoundary(filter.since),
+                    until: dateBoundary(filter.until, true),
+                },
+                this.#logPageIndex,
+            );
             return {
                 ...common,
                 isLog: true,
-                isGm: canEditShip && game.user.isGM,
+                canManageLogs,
                 undo:
-                    canEditShip && game.user.isGM
-                        ? readUndo(this.actor)
-                        : undefined,
+                    latest &&
+                    !readReceipt(this.actor, getRevertReceiptId(latest.id)) &&
+                    !hasLatestCorrection,
                 logFilter: filter,
-                log: logPage(
-                    readReceipts(this.actor),
-                    {
-                        ...filter,
-                        since: dateBoundary(filter.since),
-                        until: dateBoundary(filter.until, true),
-                    },
-                    this.#logPageIndex,
-                ),
+                log: {
+                    ...log,
+                    rows: log.rows.map((row) => ({
+                        ...row,
+                        canRevert:
+                            canManageLogs &&
+                            ((row.corrections?.length ?? 0) > 0 ||
+                                (row.id === latest?.id &&
+                                    hasLatestCorrection)) &&
+                            !readReceipt(
+                                this.actor,
+                                getRevertReceiptId(row.id),
+                            ),
+                    })),
+                },
                 scopes: scopes.map((scope) => ({
                     ...scope,
                     isSelected: scope.value === filter.scope,
@@ -643,22 +677,12 @@ export function registerShipSheet(): void {
             return this.render(options);
         }
 
-        async #save(prepare: () => Promise<ShipChange | null>) {
+        async #withShipUpdate(action: () => Promise<void>) {
             if (!this.#canEditShip || this.#isBusy) return;
             this.#isBusy = true;
             try {
                 if (this.#pendingHp) await this.#pendingHp;
-                const revisions = { ...getShipState(this.actor).revisions };
-                const change = await prepare();
-                if (change && this.rendered && this.#canEditShip) {
-                    await commitShipChange(
-                        this.actor,
-                        revisions,
-                        change,
-                        foundry.utils.randomID(),
-                    );
-                    await change.afterCommit?.();
-                }
+                await action();
             } catch (error) {
                 ui.notifications?.warn(
                     error instanceof Error
@@ -668,6 +692,24 @@ export function registerShipSheet(): void {
             } finally {
                 this.#isBusy = false;
             }
+        }
+
+        #save(prepare: () => Promise<ShipChange | null>) {
+            return this.#withShipUpdate(async () => {
+                const revisions = { ...getShipState(this.actor).revisions };
+                const change = await prepare();
+                if (!change || !this.rendered || !this.#canEditShip) return;
+                const originalId = change.revertOf ?? change.undoOf;
+                await commitShipChange(
+                    this.actor,
+                    revisions,
+                    change,
+                    originalId
+                        ? getRevertReceiptId(originalId)
+                        : foundry.utils.randomID(),
+                );
+                await change.afterCommit?.();
+            });
         }
 
         #queueHp(input: HTMLInputElement, id: string, value: string) {
@@ -816,6 +858,41 @@ export function registerShipSheet(): void {
 
         static #undo(this: ShipManifestSheet) {
             return this.#save(() => reviewShipUndo(this.actor, this));
+        }
+
+        static #revert(
+            this: ShipManifestSheet,
+            _event: PointerEvent,
+            target: HTMLElement,
+        ) {
+            const id = target.dataset.row;
+            if (!id || !this.#isEditing || !game.user.isGM) return;
+            return this.#save(async () => revertLogEntry(this.actor, id));
+        }
+
+        static #clearLogs(this: ShipManifestSheet) {
+            if (!this.#isEditing || !game.user.isGM) return;
+            return this.#withShipUpdate(async () => {
+                const isConfirmed =
+                    await foundry.applications.api.DialogV2.confirm({
+                        window: { title: 'Clear Logs' },
+                        content:
+                            '<p>Delete all log entries for this ship? This cannot be undone.</p>',
+                        yes: { label: 'Clear Logs', default: false },
+                        no: { label: 'Cancel', default: true },
+                        modal: true,
+                        rejectClose: false,
+                    });
+                if (
+                    !isConfirmed ||
+                    !this.rendered ||
+                    !this.#isEditing ||
+                    !this.#canEditShip
+                )
+                    return;
+                this.#logPageIndex = 0;
+                await clearShipLog(this.actor);
+            });
         }
 
         static #forecast(this: ShipManifestSheet) {

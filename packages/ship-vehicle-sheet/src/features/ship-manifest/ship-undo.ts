@@ -1,6 +1,40 @@
-import { canUndoShipChange, readUndo } from './ship-commit.ts';
+import {
+    canUndoShipChange,
+    getRevertReceiptId,
+    readReceipt,
+    readUndo,
+} from './ship-commit.ts';
+import { getLogCorrections } from './ship-log-corrections.ts';
 import { ask, field, text } from './ship-editor.ts';
 import { type ShipApplication, type ShipChange } from './ship.types.js';
+
+export function revertLogEntry(
+    actor: foundry.documents.Actor,
+    id: string,
+): ShipChange {
+    const receipt = readReceipt(actor, id);
+    if (!receipt || readReceipt(actor, getRevertReceiptId(id)))
+        throw new Error('This log entry is no longer available to revert.');
+    const latest = readUndo(actor);
+    const corrections =
+        receipt.corrections ??
+        (latest?.id === id ? getLogCorrections(latest) : []);
+    const isAmmo =
+        receipt.scope === 'combat' &&
+        corrections.some(({ key }) => key === 'system.cargo');
+    const scope = isAmmo ? 'cargo' : receipt.scope;
+    return {
+        scope,
+        watched: [scope],
+        isGmOnly: true,
+        revertOf: id,
+        summary: `Reverted ${receipt.summary}`,
+        detail: isAmmo
+            ? `Returned the ammunition to cargo. ${receipt.detail}`
+            : receipt.detail,
+        update: {},
+    };
+}
 
 export async function reviewShipUndo(
     actor: foundry.documents.Actor,
@@ -38,7 +72,7 @@ export async function reviewShipUndo(
         relatedScopes: undo.relatedScopes,
         isGmOnly: true,
         undoOf: undo.id,
-        summary: `Undid: ${undo.summary}`,
+        summary: `Reverted ${undo.summary}`,
         detail: text(data, 'reason', true),
         update: Object.fromEntries(
             undo.changes.map(({ key, before }) => [key, before]),
