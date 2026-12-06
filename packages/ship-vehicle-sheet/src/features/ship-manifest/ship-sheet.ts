@@ -41,6 +41,7 @@ import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
     addShipNote,
     editShipDetails,
+    editShipTreasury,
     editShipRow,
     editShipSailors,
     isShipSection,
@@ -215,6 +216,7 @@ export function registerShipSheet(): void {
                     ...common,
                     ...summary,
                     isOverview: true,
+                    treasury: ship.treasury,
                     lengthFt: ship.lengthFt,
                     beamFt: ship.beamFt,
                     heightFt: ship.heightFt,
@@ -747,6 +749,8 @@ export function registerShipSheet(): void {
             const { kind, section, row } = target.dataset;
             if (kind === 'details' && this.#isEditing)
                 return this.#save(() => editShipDetails(this.actor, this));
+            if (kind === 'treasury' && this.#isEditing)
+                return this.#save(() => editShipTreasury(this.actor, this));
             if (kind === 'note') return this.#save(() => addShipNote(this));
             if (kind === 'sailors')
                 return this.#save(() => editShipSailors(this.actor, this));

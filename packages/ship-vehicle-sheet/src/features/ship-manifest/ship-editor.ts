@@ -209,6 +209,7 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         beamFt,
         heightFt,
         capacityKg,
+        treasury,
         baseQuality,
         floodingLevel,
         components,
@@ -232,6 +233,7 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         beamFt,
         heightFt,
         capacityKg,
+        treasury,
         baseQuality,
         floodingLevel,
         components,
@@ -302,6 +304,40 @@ export async function editShipDetails(
                     : text(data, spec.name, spec.isRequired),
             ]),
         ),
+    };
+}
+
+export async function editShipTreasury(
+    actor: foundry.documents.Actor,
+    host: ShipApplication,
+): Promise<ShipChange | null> {
+    const balance = getShipState(actor).treasury;
+    const fields = (['cp', 'sp', 'gp', 'pp'] as const).map((coin) =>
+        integer(
+            coin,
+            coin.toUpperCase(),
+            balance[coin],
+            0,
+            Number.MAX_SAFE_INTEGER,
+        ),
+    );
+    const data = await ask(host, 'Ship treasury', fields);
+    if (!data) return null;
+    const update: Record<string, number> = {};
+    const changes: string[] = [];
+    for (const spec of fields) {
+        const next = number(data, spec);
+        if (next === spec.value) continue;
+        changes.push(`${spec.label} ${spec.value} → ${next}`);
+        update[`system.treasury.${spec.name}`] = next;
+    }
+    if (!changes.length) return null;
+    return {
+        scope: 'ship',
+        watched: ['ship'],
+        summary: 'Updated ship treasury',
+        detail: changes.join(' · '),
+        update,
     };
 }
 

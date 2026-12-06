@@ -83,6 +83,13 @@ export interface ShipReceipt {
     detail: string;
 }
 
+export interface ShipTreasury {
+    cp: number;
+    sp: number;
+    gp: number;
+    pp: number;
+}
+
 export interface ShipState {
     kind: string;
     captain: string;
@@ -90,6 +97,7 @@ export interface ShipState {
     beamFt: number;
     heightFt: number;
     capacityKg: number;
+    treasury: ShipTreasury;
     baseQuality: number;
     floodingLevel: number;
     components: ShipComponent[];

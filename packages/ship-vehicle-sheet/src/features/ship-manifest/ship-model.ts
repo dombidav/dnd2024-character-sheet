@@ -96,6 +96,12 @@ export function registerShipModel(): void {
             beamFt: quantity(),
             heightFt: quantity(),
             capacityKg: quantity(),
+            treasury: new SchemaField({
+                cp: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
+                sp: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
+                gp: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
+                pp: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
+            }),
             baseQuality: quantity(
                 0,
                 true,

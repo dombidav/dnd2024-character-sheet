@@ -4,6 +4,8 @@ Ship Manifest adds a **Ship** Actor type (`ship-vehicle-sheet.ship`) to Foundry 
 
 ## Use the sheet
 
+The **Ship treasury** on Overview records the shared CP, SP, GP and PP balances. Owners can edit the balances in Edit mode. Treasury changes appear in the ship log.
+
 - **Overview** shows components, station readiness, load, and the five latest events. In Edit, configure the ship name, class, captain, capacity in kg, crew quality, dimensions in feet, and components. Enter current HP directly, or use `+5` to repair and `-5` to apply damage. Enter or leaving the field saves. Escape cancels the edit.
 - **Crew** tracks a shared sailor headcount, officer and specialist roles, and stations. A GM can add officers and specialists and choose a world Actor from the Linked Actor list. Assign sailors to stations during play. Load includes 100 kg per sailor, including those incapacitated, and 150 kg per officer or specialist.
 - **Cargo & Passengers** accepts manifest entries and passenger groups with a load preview. The stacked bar shows goods, people and gear, mounted components, rations, and floodwater. The bar marks capacity when overloaded. In Ship details a GM can record flooding at 1,000 kg per level. The limit for adding ordinary cargo is 150% of capacity.

@@ -2,7 +2,7 @@
     "id": "ship-vehicle-sheet",
     "title": "Ship Manifest",
     "description": "A dedicated Ship Actor and ship management sheet for D&D 5e.",
-    "version": "0.0.8",
+    "version": "0.0.9",
     "compatibility": {
         "minimum": "14.369",
         "verified": "14.370",

@@ -52,6 +52,18 @@
             </section>
             <section class="ship-panel">
                 <div class="ship-heading">
+                    <h3>Ship treasury</h3>
+                    {{#if isEditing}}<button type="button" data-action="shipEdit" data-kind="treasury" aria-label="Edit ship treasury">Edit</button>{{/if}}
+                </div>
+                <dl class="ship-dimensions">
+                    <div><dt>CP</dt><dd>{{treasury.cp}}</dd></div>
+                    <div><dt>SP</dt><dd>{{treasury.sp}}</dd></div>
+                    <div><dt>GP</dt><dd>{{treasury.gp}}</dd></div>
+                    <div><dt>PP</dt><dd>{{treasury.pp}}</dd></div>
+                </dl>
+            </section>
+            <section class="ship-panel">
+                <div class="ship-heading">
                     <h3>Crew & stations</h3><button type="button" data-action="shipView" data-view="crew">Crew</button>
                 </div>
                 <p><strong>{{crew.active}}</strong> active · {{crew.assigned}} assigned · {{crew.free}} free</p>

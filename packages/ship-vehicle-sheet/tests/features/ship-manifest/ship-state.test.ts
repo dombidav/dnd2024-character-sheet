@@ -25,6 +25,7 @@ function shipFixture(): ShipState {
         beamFt: 20,
         heightFt: 15,
         capacityKg: 4_000,
+        treasury: { cp: 0, sp: 0, gp: 0, pp: 0 },
         baseQuality: 3,
         floodingLevel: 0,
         components: [
