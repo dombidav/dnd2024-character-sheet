@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sourceManifest from '../../../packages/paper-character-sheet/static/module.json' with { type: 'json' };
 import shipManifest from '../../../packages/ship-vehicle-sheet/static/module.json' with { type: 'json' };
+import tweaksManifest from '../../../packages/echoes-of-mystra-tweeks/static/module.json' with { type: 'json' };
 import { createReleaseMetadata } from '../metadata.ts';
 
 describe('GitHub release metadata', () => {
@@ -20,7 +21,7 @@ describe('GitHub release metadata', () => {
         });
     });
 
-    it.each(['paper-character-sheet', 'echoes-of-mystra-tweeks'])(
+    it.each(['paper-character-sheet'])(
         'isolates the %s release, update channel, and archive',
         (key) => {
             const metadata = createReleaseMetadata(
@@ -49,6 +50,22 @@ describe('GitHub release metadata', () => {
             createReleaseMetadata(
                 'owner/repo',
                 'ship-vehicle-sheet-v1.2.3',
+                '1.2.3',
+            ),
+        ).toThrow('must match');
+    });
+
+    it('uses the independent Tweaks version even when Paper is on a different release', () => {
+        const tag = `echoes-of-mystra-tweeks-v${tweaksManifest.version}`;
+        const metadata = createReleaseMetadata('owner/repo', tag, '1.2.3');
+        expect(metadata.manifest.version).toBe(tweaksManifest.version);
+        expect(metadata.manifest.download).toBe(
+            `https://github.com/owner/repo/releases/download/${tag}/echoes-of-mystra-tweeks-${tweaksManifest.version}.zip`,
+        );
+        expect(() =>
+            createReleaseMetadata(
+                'owner/repo',
+                'echoes-of-mystra-tweeks-v1.2.3',
                 '1.2.3',
             ),
         ).toThrow('must match');

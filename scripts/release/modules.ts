@@ -11,7 +11,11 @@ export const releaseModules: readonly ReleaseModule[] = [
         manifest: shipManifest,
         hasIndependentVersion: true,
     },
-    { key: 'echoes-of-mystra-tweeks', manifest: tweaksManifest },
+    {
+        key: 'echoes-of-mystra-tweeks',
+        manifest: tweaksManifest,
+        hasIndependentVersion: true,
+    },
 ];
 
 /** Resolve a CLI target before any version, filesystem, or Git mutations. */

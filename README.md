@@ -6,9 +6,9 @@ A private npm monorepo for Foundry VTT v14 and D&D 5e:
 | --- | --- | --- |
 | [paper-character-sheet](packages/paper-character-sheet) | Existing responsive character sheet, native rolls/item actions, inventory and Chest integration | `paper-character-sheet` |
 | [ship-vehicle-sheet](packages/ship-vehicle-sheet) | Ship Manifest Actor and ship management sheet | `ship-vehicle-sheet` |
-| [echoes-of-mystra-tweeks](packages/echoes-of-mystra-tweeks) | Empty EchoesOfMystraTweeks campaign customization scaffold | `echoes-of-mystra-tweeks` |
+| [echoes-of-mystra-tweeks](packages/echoes-of-mystra-tweeks) | Shared PC vision, GM preview, ruler LOS and reversible explored maps | `echoes-of-mystra-tweeks` |
 
-The existing character sheet moved from `packages/module`; its Foundry ID, settings namespace, templates, and runtime behavior are preserved. Ship Manifest adds a separate Ship Actor type for the Overview, Crew, Cargo & Passengers, and Log workflows. EchoesOfMystraTweeks is an empty scaffold. The spelling “Tweeks” follows the requested module name.
+The existing character sheet moved from `packages/module`; its Foundry ID, settings namespace, templates, and runtime behavior are preserved. Ship Manifest adds a separate Ship Actor type for the Overview, Crew, Cargo & Passengers, and Log workflows. Echoes of Mystra Tweaks adds campaign vision utilities; its existing ID retains the spelling “tweeks”.
 
 See the [wiki](docs/README.md), [character-sheet PoC guide](docs/paper-sheet-poc.md), and [manual test cases](docs/test-cases.md).
 
@@ -42,11 +42,11 @@ Choose a different increment or create a local ZIP:
 
 ```sh
 npm run release:minor -- paper-character-sheet
-npm run release:major -- echoes-of-mystra-tweeks
+npm run release:package -- patch echoes-of-mystra-tweeks
 npm run release:package -- patch ship-vehicle-sheet
 ```
 
-Omitting the module defaults to Paper Character Sheet for compatibility. Every new local ZIP increments its release version and preserves earlier ZIPs. Ship Manifest starts at `0.0.1` and accepts patch releases only. Its version is in its source `static/module.json`. Paper and Tweeks use the root `package.json` and `package-lock.json`. Retry uploads with the existing archive.
+Omitting the module defaults to Paper Character Sheet for compatibility. Every new local ZIP increments its release version and preserves earlier ZIPs. Ship Manifest and Tweaks start at `0.0.1`, accept patch releases only, and own their source manifest versions. Paper uses the root `package.json` and `package-lock.json`. Retry uploads with the existing archive.
 
 ## Workspace boundaries
 

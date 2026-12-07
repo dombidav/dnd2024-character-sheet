@@ -33,7 +33,7 @@ There are six workspaces: three shared libraries and three independent modules. 
 
 Prefer adapting downstream code over changing `dnd5e-core`. Its partial contracts target Foundry v14 and D&D 5e 6.0.6. Shared convenience alone does not justify moving module-specific behavior into that stable layer.
 
-All workspaces are private. Use npm-compatible dependency versions such as `0.0.0` for the current internal links; the project does not use `workspace:*`. Workspace versions are linking metadata. Ship Manifest uses its source manifest version. The root version controls Paper and Tweeks. See [Build and release](build-and-release.md).
+All workspaces are private. Use npm-compatible dependency versions such as `0.0.0` for the current internal links; the project does not use `workspace:*`. Workspace versions are linking metadata. Ship Manifest uses its source manifest version. The root version controls Paper. Tweaks owns its source manifest version and uses patch increments from 0.0.1. See [Build and release](build-and-release.md).
 
 ## Module layout
 

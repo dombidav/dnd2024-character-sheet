@@ -12,7 +12,7 @@ The repository has three independently built/published modules:
 | `ship-vehicle-sheet` | `@template/ship-vehicle-sheet` | `dist/ship-vehicle-sheet` |
 | `echoes-of-mystra-tweeks` | `@template/echoes-of-mystra-tweeks` | `dist/echoes-of-mystra-tweeks` |
 
-Every module owns its manifest and runtime ID. The [build-time catalog](../scripts/release/modules.ts) selects release metadata; runtime modules do not import the catalog or one another. Ship Manifest adds a Ship Actor subtype. EchoesOfMystraTweeks is an empty scaffold.
+Every module owns its manifest and runtime ID. The [build-time catalog](../scripts/release/modules.ts) selects release metadata; runtime modules do not import the catalog or one another. Ship Manifest adds a Ship Actor subtype. Echoes of Mystra Tweaks provides shared PC vision, GM preview, ruler LOS and reversible explored maps.
 
 ## Production build
 
@@ -33,11 +33,12 @@ Copy `dist/<module>/` into `<Foundry user data>/Data/modules/<module-id>/` for m
 
 | Location | Role |
 | --- | --- |
-| Root `package.json` | Release version for Paper and Tweeks. |
+| Root `package.json` | Release version for Paper. |
 | Root `package-lock.json` | Root version metadata and dependency lock. |
 | Workspace versions | Private `0.0.0` linking metadata; unchanged by releases. |
 | Ship `static/module.json` version | Independent Ship release version. Begins at `0.0.1` and increases by patch only. |
-| Other source manifests | Placeholder `0.0.0`; replaced during builds. |
+| Tweaks `static/module.json` version | Independent version from `0.0.1`, patch increments for every ZIP. |
+| Paper source manifest | Placeholder `0.0.0`; replaced during builds. |
 | Each source manifest `id` | Authoritative ID for runtime namespaces, output manifests, and archive names. |
 
 Versions are stable `major.minor.patch`, without leading zeros or prerelease labels. For example, Paper can be at `0.9.2` while Ship is at `0.0.1`. Packaging Ship next writes `0.0.2` to its manifest. The root version stays at `0.9.2`. Each release publishes only its selected module.
@@ -59,14 +60,14 @@ For a different increment:
 ```sh
 npm run release:patch -- ship-vehicle-sheet
 npm run release:minor -- paper-character-sheet
-npm run release:major -- echoes-of-mystra-tweeks
+npm run release:package -- patch echoes-of-mystra-tweeks
 ```
 
 The [release script](../scripts/release/release.ts):
 
 1. Resolves/validates the module before mutations, then checks Git root, cleanliness, branch/push policy, the module’s version, and target tag/archive availability. npm calculates the next version in an isolated temporary directory.
 2. Runs the whole repository's `check` and only the selected module's production build, then rechecks tree, HEAD, and branch.
-3. Increments the selected version. Ship updates its source manifest. Paper and Tweeks use `npm version --no-git-tag-version --ignore-scripts --workspaces=false`.
+3. Increments the selected version. Ship and Tweaks update their source manifests. Paper uses `npm version --no-git-tag-version --ignore-scripts --workspaces=false`.
 4. Rebuilds the selected module, verifies the manifest version, ID, and entry point, then exclusively creates `releases/<module-id>-<version>.zip`.
 5. Commits the selected module’s version files, creates annotated `<module>-v<version>`, and pushes under the release configuration.
 
@@ -102,7 +103,7 @@ npm run check
 npm run release:package -- patch ship-vehicle-sheet
 ```
 
-Use `patch` for Ship and `patch` or `minor` for Paper and Tweeks. Every new local ZIP increments the selected version, including test builds. Keep earlier ZIPs and commit the updated Ship source manifest or root version files as appropriate. An upload retry reuses its existing ZIP without rebuilding. Local packaging does not commit, tag, or push. Unknown targets fail before versioning. Version metadata is restored when local packaging fails.
+Use `patch` for Ship and Tweaks, and `patch` or `minor` for Paper. Every new local ZIP increments the selected version, including test builds. Keep earlier ZIPs and commit the updated Ship/Tweaks source manifest or Paper root version files as appropriate. An upload retry reuses its existing ZIP without rebuilding. Local packaging does not commit, tag, or push. Unknown targets fail before versioning. Version metadata is restored when local packaging fails.
 
 The archive helper rejects symlinks, hidden/development files, TypeScript source, tests, source maps, dependency directories, and tool configs. It requires the manifest's declared script entry, refuses overwriting an archive, and removes incomplete writes. Git ignores ZIPs; `releases/.gitkeep` retains the directory.
 

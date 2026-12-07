@@ -1,0 +1,49 @@
+#echoes-of-mystra-tweeks-vision {
+    position: fixed;
+    left: 12px;
+    bottom: 112px;
+    z-index: 60;
+    width: min(360px, calc(100vw - 24px));
+    padding: 10px 12px;
+    border: 1px solid #6f6a82;
+    border-radius: 6px;
+    color: #eee;
+    background: #191723ed;
+    font: 13px/1.35 sans-serif;
+    pointer-events: auto;
+}
+#echoes-of-mystra-tweeks-vision[hidden],
+#echoes-of-mystra-tweeks-vision [hidden] {
+    display: none;
+}
+#echoes-of-mystra-tweeks-vision.is-preview {
+    border-color: #e7ad3d;
+}
+#echoes-of-mystra-tweeks-vision p {
+    margin: 0 0 6px;
+}
+#echoes-of-mystra-tweeks-vision [data-sources] {
+    max-height: 100px;
+    overflow: auto;
+    color: #c7c1d5;
+}
+#echoes-of-mystra-tweeks-vision .eom-buttons {
+    display: flex;
+    gap: 6px;
+}
+#echoes-of-mystra-tweeks-vision button {
+    color: #eee;
+    background: #373143;
+    font-size: 13px;
+}
+.eom-roster {
+    display: grid;
+    gap: 6px;
+    max-height: 55vh;
+    overflow-y: auto;
+}
+.eom-roster label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

@@ -62,7 +62,7 @@ describe('selected-module local packaging in isolated fixtures', () => {
             import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
             const key = process.argv[2];
             const manifest = JSON.parse(readFileSync('packages/' + key + '/static/module.json', 'utf8'));
-            if (key !== 'ship-vehicle-sheet') {
+            if (key === 'paper-character-sheet') {
                 manifest.version = JSON.parse(readFileSync('package.json', 'utf8')).version;
             }
             mkdirSync('dist/' + key + '/scripts', { recursive: true });
@@ -97,7 +97,7 @@ describe('selected-module local packaging in isolated fixtures', () => {
         );
     }
 
-    it.each(['paper-character-sheet', 'echoes-of-mystra-tweeks'])(
+    it.each(['paper-character-sheet'])(
         'bumps root metadata and archives only %s, preserving existing outputs and ZIPs',
         async (key) => {
             await mkdir(join(root, 'dist/ship-vehicle-sheet'), {
@@ -146,33 +146,35 @@ describe('selected-module local packaging in isolated fixtures', () => {
         30_000,
     );
 
-    it('packages Ship at 0.0.1 and then 0.0.2 with root metadata intact', async () => {
-        const rootVersion = await readFile(join(root, 'package.json'));
-        const rootLock = await readFile(join(root, 'package-lock.json'));
-        packageModule('ship-vehicle-sheet');
-        const firstPath = join(
-            root,
-            'releases',
-            'ship-vehicle-sheet-0.0.1.zip',
-        );
-        const first = await readFile(firstPath);
-        packageModule('ship-vehicle-sheet');
-        const next = unzipSync(
-            await readFile(
-                join(root, 'releases', 'ship-vehicle-sheet-0.0.2.zip'),
-            ),
-        );
-        expect(JSON.parse(strFromU8(next['module.json']!))).toMatchObject({
-            id: 'ship-vehicle-sheet',
-            version: '0.0.2',
-            documentTypes: { Actor: { ship: {} } },
-        });
-        expect(await readFile(firstPath)).toEqual(first);
-        expect(await readFile(join(root, 'package.json'))).toEqual(rootVersion);
-        expect(await readFile(join(root, 'package-lock.json'))).toEqual(
-            rootLock,
-        );
-    }, 30_000);
+    it.each(['ship-vehicle-sheet', 'echoes-of-mystra-tweeks'])(
+        'packages %s at 0.0.1 and then 0.0.2 with root metadata intact',
+        async (key) => {
+            const rootVersion = await readFile(join(root, 'package.json'));
+            const rootLock = await readFile(join(root, 'package-lock.json'));
+            packageModule(key);
+            const firstPath = join(root, 'releases', `${key}-0.0.1.zip`);
+            const first = await readFile(firstPath);
+            packageModule(key);
+            const next = unzipSync(
+                await readFile(join(root, 'releases', `${key}-0.0.2.zip`)),
+            );
+            expect(JSON.parse(strFromU8(next['module.json']!))).toMatchObject({
+                id: key,
+                version: '0.0.2',
+                ...(key === 'ship-vehicle-sheet'
+                    ? { documentTypes: { Actor: { ship: {} } } }
+                    : {}),
+            });
+            expect(await readFile(firstPath)).toEqual(first);
+            expect(await readFile(join(root, 'package.json'))).toEqual(
+                rootVersion,
+            );
+            expect(await readFile(join(root, 'package-lock.json'))).toEqual(
+                rootLock,
+            );
+        },
+        30_000,
+    );
 
     it('rejects a Ship minor package before changing its manifest', async () => {
         const path = join(

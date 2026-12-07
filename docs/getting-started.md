@@ -24,7 +24,7 @@ dist/paper-character-sheet/
 └── scripts/main-<hash>.js
 ```
 
-Use `npm run build:<module>` or `npm run test:<module>` to select one module. Enable [Ship Manifest](../packages/ship-vehicle-sheet/README.md) to create a Ship Actor. EchoesOfMystraTweeks is an empty scaffold.
+Use `npm run build:<module>` or `npm run test:<module>` to select one module. Enable [Ship Manifest](../packages/ship-vehicle-sheet/README.md) to create a Ship Actor. Echoes of Mystra Tweaks provides shared PC vision, GM preview, ruler LOS and reversible explored maps.
 
 ## Configure your module
 

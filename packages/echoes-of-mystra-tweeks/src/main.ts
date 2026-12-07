@@ -1,2 +1,4 @@
-// Empty entry point; add lifecycle wiring when this module gains behavior.
-export {};
+import { onInit, onReady } from './lifecycle.ts';
+
+Hooks.once('init', onInit);
+Hooks.once('ready', onReady);

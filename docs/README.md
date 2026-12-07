@@ -1,6 +1,6 @@
 # Project wiki
 
-This wiki covers the Paper Character Sheet, [Ship Manifest](../packages/ship-vehicle-sheet/README.md), the EchoesOfMystraTweeks scaffold, the shared utilities, and the workspace conventions. The PoC has been exercised in Foundry 14.370 and D&D 5e 6.1.1. The shared core contract remains based on D&D 5e 6.0.6. Development requires Node.js 24.14.1+ and npm 11+.
+This wiki covers the Paper Character Sheet, [Ship Manifest](../packages/ship-vehicle-sheet/README.md), [Echoes of Mystra Tweaks](../packages/echoes-of-mystra-tweeks/README.md), the shared utilities, and the workspace conventions. The PoC has been exercised in Foundry 14.370 and D&D 5e 6.1.1. The shared core contract remains based on D&D 5e 6.0.6. Development requires Node.js 24.14.1+ and npm 11+.
 
 ## Start here
 
