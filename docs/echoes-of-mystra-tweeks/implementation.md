@@ -67,3 +67,7 @@ Version **0.0.5** is installed on Sqyre. Full `npm run check` passed outside the
 Live GM checks confirmed default-on suppression, `+5 ft` appearing separately with Flying, Burrowing and Falling, and disappearing when each status was removed. Disabling the setting immediately restored native labels; enabling it suppressed them again. Testing used only the unlinked Matróz token `PnOFvkAXDNnP9QCn`, temporarily raised from relative elevation 0 to 5 on deck 04. All test statuses were removed, elevation was restored, the setting was left enabled, and navigation returned to deck 02.
 
 Pre/post scene exports (`fvtt-Scene-siren-song-EyadqGiMSK85Y5DE (3).json` and `(4).json` in Downloads) compare **exactly equal**, including every token, Actor delta and metadata field. No player character sheet or ownership was edited. No browser warnings or errors were captured. Existing ZIPs were retained; SHA-256 of 0.0.5: `D6C5FE9450299A578DDAFCB7711437EA7C7735EBEDA05FD6F42697F08ACC5910`.
+
+### Multilevel exploration — 13 December
+
+The [multilevel QA report](multilevel-qa-2026-12-13.md) reproduces the unviewed-level recording failure on decks 05/06 using JustNop, Dahveed and megamate95. Viewed-level persistence, per-level isolation, shared history for a later player, and reversible Explored region behavior after reconnection passed. The two Actor-less test sources remain in Siren Song as requested; all five PC token sources are unchanged. Version remains 0.0.5; this QA did not implement a background recorder.
