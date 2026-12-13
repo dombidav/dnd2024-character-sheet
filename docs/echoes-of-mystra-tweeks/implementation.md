@@ -28,6 +28,12 @@ The ruler tests one segment only during native refresh. Wall events can refresh 
 
 Two shader uniforms control exploration. The scene flag applies on every visited level and later connections. Disabling it or the feature changes the shader without resetting actual history.
 
+## Conditional token elevation
+
+The default-on world setting **Conditional token elevation** filters the native above-token tooltip using prepared `Actor.statuses`: only `flying`, `burrowing` or `falling` permits the native elevation text. Actor-less tokens and unrelated statuses do not qualify. There are no document writes or quick controls. Disabling delegates to native text, including its units, rounding and zero-relative-elevation suppression.
+
+The adapter extends the configured Token class after shared vision registration. It overrides the verified v14 [`_getTooltipText` and `_refreshEffects` methods](https://foundryvtt.com/api/v14/classes/foundry.canvas.placeables.Token.html). The status IDs match [D&D 5e 6.1.1 configuration](https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/config.mjs). Installed v14 source confirms Actor/embedded effect updates already request token effect redraws. The adapter compares eligibility during that existing refresh and requests a tooltip refresh only when it changes, avoiding font measurement on unrelated effect updates. Setting changes refresh placed and preview tokens once; no polling or additional hook listeners are used.
+
 ## Verification
 
 Automated coverage includes party membership across levels, explicit roles, Hidden exclusion, GM selection versus preview, empty-source fallback, NPC sight preservation, player-only fog composition, preview commit suppression, artificial baseline isolation, last-segment 2D collision, inactive/remote measurements and display destruction. Packaging fixtures verify separate 0.0.1 → 0.0.2 ZIPs with root metadata and prior archives preserved.
@@ -53,3 +59,11 @@ See the [12 December live QA report](live-qa-2026-12-12.md) for subsequent testi
 Version **0.0.4** adds an eye button that collapses the panel to a 36px control and restores its details. Sqyre upload and server restart completed. Live GM checks confirmed mouse collapse/reopen, Enter activation, collapsed state surviving deck navigation, and the original five-PC list and controls returning on expansion. No browser warnings or errors were captured; character documents and scene data were not edited by this test.
 
 Type checks, 50 documentation examples, ESLint, boolean naming and all module builds passed. The full suite passed 278 tests under the Windows sandbox; five release Git fixtures were blocked by MSYS permissions. Re-running their 12-test file outside the sandbox passed, yielding successful coverage of all 283 tests. Existing release ZIPs were retained. Archive SHA-256: `F4D88E71CDE1F2111D1EA5EB7F8FB4AB5927D639B0D04B947FEDBEA1973C9C9D`.
+
+### Conditional elevation — 0.0.5, 13 December
+
+Version **0.0.5** is installed on Sqyre. Full `npm run check` passed outside the Windows sandbox: 49 test files / 289 tests, strict type checks, 50 documentation examples, ESLint and boolean naming. Six new tests cover the three status IDs, status gain/loss, unrelated and combined statuses, Actor-less tokens, native formatting, saved disabled settings and placed/preview label refresh. `npm run build` passed for all three modules. Tweaks JavaScript is 19.07 kB (6.60 kB gzip), with no new runtime dependency.
+
+Live GM checks confirmed default-on suppression, `+5 ft` appearing separately with Flying, Burrowing and Falling, and disappearing when each status was removed. Disabling the setting immediately restored native labels; enabling it suppressed them again. Testing used only the unlinked Matróz token `PnOFvkAXDNnP9QCn`, temporarily raised from relative elevation 0 to 5 on deck 04. All test statuses were removed, elevation was restored, the setting was left enabled, and navigation returned to deck 02.
+
+Pre/post scene exports (`fvtt-Scene-siren-song-EyadqGiMSK85Y5DE (3).json` and `(4).json` in Downloads) compare **exactly equal**, including every token, Actor delta and metadata field. No player character sheet or ownership was edited. No browser warnings or errors were captured. Existing ZIPs were retained; SHA-256 of 0.0.5: `D6C5FE9450299A578DDAFCB7711437EA7C7735EBEDA05FD6F42697F08ACC5910`.

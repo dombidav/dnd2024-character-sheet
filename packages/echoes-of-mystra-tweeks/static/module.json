@@ -2,7 +2,7 @@
     "id": "echoes-of-mystra-tweeks",
     "title": "Echoes of Mystra Tweaks",
     "description": "Campaign shared PC vision, GM vision preview, wall LOS ruler feedback and reversible explored maps.",
-    "version": "0.0.4",
+    "version": "0.0.5",
     "compatibility": {
         "minimum": "14.369",
         "verified": "14.370",
