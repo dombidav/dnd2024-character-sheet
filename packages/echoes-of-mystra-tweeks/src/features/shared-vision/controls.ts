@@ -6,6 +6,7 @@ import { isPCToken, isSharedSource, refreshSources } from './vision.ts';
 
 let panel: HTMLElement | undefined;
 let panelEvents: AbortController | undefined;
+let isPanelCollapsed = false;
 let needsStatusRefresh = true;
 let previewGeneration = 0;
 
@@ -94,7 +95,8 @@ function mountPanel(): void {
     panel = document.createElement('section');
     panel.id = `${MODULE_ID}-vision`;
     panel.setAttribute('aria-label', 'Shared vision');
-    panel.innerHTML = `<p data-status role="status"></p><p data-sources></p>${game.user.isGM ? '<div class="eom-buttons"><button type="button" data-action="roster">Configure PCs</button><button type="button" data-action="preview">Vision preview</button></div><button type="button" data-action="scene" hidden>Enable scene vision</button>' : ''}`;
+    panel.innerHTML = `<button type="button" class="eom-panel-toggle" data-action="toggle" aria-controls="${MODULE_ID}-vision-details"><i class="fa-solid fa-eye" aria-hidden="true"></i></button><div id="${MODULE_ID}-vision-details" data-details><p data-status role="status"></p><p data-sources></p>${game.user.isGM ? '<div class="eom-buttons"><button type="button" data-action="roster">Configure PCs</button><button type="button" data-action="preview">Vision preview</button></div><button type="button" data-action="scene" hidden>Enable scene vision</button>' : ''}</div>`;
+    refreshPanelCollapse();
     document.body.append(panel);
     panel.addEventListener(
         'click',
@@ -102,12 +104,32 @@ function mountPanel(): void {
             const action = (
                 event.target as HTMLElement
             ).closest<HTMLButtonElement>('button[data-action]')?.dataset.action;
+            if (action === 'toggle') {
+                isPanelCollapsed = !isPanelCollapsed;
+                refreshPanelCollapse();
+            }
             if (action === 'roster') void configurePCs();
             if (action === 'preview') void setPreview(!state.isPreviewActive);
             if (action === 'scene') void prepareScene();
         },
         { signal: panelEvents.signal },
     );
+}
+
+function refreshPanelCollapse(): void {
+    if (!panel) return;
+    panel.classList.toggle('is-collapsed', isPanelCollapsed);
+    panel.querySelector<HTMLElement>('[data-details]')!.hidden =
+        isPanelCollapsed;
+    const button = panel.querySelector<HTMLButtonElement>(
+        '[data-action="toggle"]',
+    )!;
+    const label = isPanelCollapsed
+        ? 'Show shared vision details'
+        : 'Hide shared vision details';
+    button.setAttribute('aria-expanded', String(!isPanelCollapsed));
+    button.setAttribute('aria-label', label);
+    button.title = label;
 }
 
 function refreshPreviewButton(): void {

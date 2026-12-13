@@ -19,6 +19,31 @@
 #echoes-of-mystra-tweeks-vision.is-preview {
     border-color: #e7ad3d;
 }
+#echoes-of-mystra-tweeks-vision.is-collapsed {
+    width: 36px;
+    padding: 0;
+}
+#echoes-of-mystra-tweeks-vision .eom-panel-toggle {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+}
+#echoes-of-mystra-tweeks-vision.is-collapsed .eom-panel-toggle {
+    position: static;
+    width: 34px;
+    height: 34px;
+}
+#echoes-of-mystra-tweeks-vision [data-status] {
+    min-height: 24px;
+    padding-right: 28px;
+}
 #echoes-of-mystra-tweeks-vision p {
     margin: 0 0 6px;
 }
