@@ -180,6 +180,30 @@ export function registerShipSheet(): void {
             return '';
         }
 
+        protected override async _preFirstRender(
+            context: Record<string, unknown>,
+            options: HandlebarsRenderOptions,
+        ): Promise<void> {
+            await super._preFirstRender(context, options);
+            if (
+                !window.matchMedia(
+                    '(max-width: 640px), (max-height: 480px), (pointer: coarse)',
+                ).matches
+            )
+                return;
+
+            const viewport = window.visualViewport;
+            const width = viewport?.width ?? window.innerWidth;
+            const height = viewport?.height ?? window.innerHeight;
+            options.position = {
+                ...options.position,
+                width: width * 0.9,
+                height: height * 0.9,
+                left: (viewport?.offsetLeft ?? 0) + width * 0.05,
+                top: (viewport?.offsetTop ?? 0) + height * 0.05,
+            };
+        }
+
         protected override async _preparePartContext(
             id: string,
             context: ApplicationRenderContext,

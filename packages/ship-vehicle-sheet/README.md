@@ -4,6 +4,8 @@ Ship Manifest adds a **Ship** Actor type (`ship-vehicle-sheet.ship`) to Foundry 
 
 ## Use the sheet
 
+On phones and other compact screens, the Ship Manifest opens centered at 90% of the visible viewport width and height.
+
 The **Ship treasury** on Overview records the shared CP, SP, GP and PP balances. Owners can edit the balances in Edit mode. Treasury changes appear in the ship log.
 
 - **Overview** shows components, station readiness, load, and the five latest events. In Edit, configure the ship name, class, captain, capacity in kg, crew quality, dimensions in feet, and components. Enter current HP directly, or use `+5` to repair and `-5` to apply damage. Enter or leaving the field saves. Escape cancels the edit.
