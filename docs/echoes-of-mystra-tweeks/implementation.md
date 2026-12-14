@@ -16,6 +16,12 @@ APIs were checked against installed Foundry 14.369 source and official 14.370 do
 
 Local declaration bridges cover omitted APIs and older detection/vertex signatures in the upstream types. Shared core packages remain unchanged.
 
+## Resolution notifications
+
+At `init`, Tweaks extends the configured [`CONFIG.ui.notifications` class](https://foundryvtt.com/api/v14/classes/foundry.applications.ui.Notifications.html), before native UI creation and usability detection. Installed v14 source passes `ERROR.RESOLUTION.Screen`, `ERROR.RESOLUTION.Scale`, or `ERROR.RESOLUTION.Window` to `notify` on startup and debounced window resizing. The override returns an inactive notification handle for exactly these keys before localization, console logging or queuing. It preserves the configured base class for every other message, including browser/WebGL errors. There is no polling, new listener, timer or DOM scan. [`ClientIssues`](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientIssues.html) continues tracking resolution in Support Details; only the popup/log emission is suppressed. This applies automatically to every connected GM/player with the module enabled and does not change window dimensions or rendering settings.
+
+Validation on 14 December 2026: unit coverage verifies all three keys, repeated emissions and unrelated notifications. A separate local harness ran the installed v14.369 `ClientIssues` and `Notifications` classes with lightweight DOM stubs: each screen/scaling/window case passed native startup plus ten resize callbacks without queuing or logging; native `remove`/`has` accepted suppressed handles, and an unrelated error rendered and retained its normal lifecycle. This is native-source integration verification, not a live Sqyre browser test.
+
 ## State and cost
 
 The PC roster is a GM-owned setting of Actor IDs; token flags override membership. Existing documents are never migrated in bulk. New-token defaults use a synchronous source update, without competing multi-client writes. Actor ownership is never updated.

@@ -7,6 +7,7 @@ import { registerExploration } from './features/exploration/exploration.ts';
 import { registerRuler } from './features/ruler-los/ruler.ts';
 import { registerControls } from './features/shared-vision/controls.ts';
 import { MODULE_ID } from './module-id.ts';
+import { registerResolutionNotifications } from './features/resolution-notifications/resolution.ts';
 import {
     registerElevationLabels,
     loadElevationSetting,
@@ -14,6 +15,7 @@ import {
 
 export function onInit(): void {
     if (game.system.id !== 'dnd5e') return;
+    registerResolutionNotifications();
     registerSettings();
     registerVision();
     registerElevationLabels();

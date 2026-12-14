@@ -11,6 +11,7 @@ Campaign vision and map utilities for Foundry **14.369–14.370** and D&D 5e **6
 
 ## Controls
 
+- Native screen resolution, browser window size and display scaling error notifications are always suppressed for GMs and players while Tweaks is enabled, including after resizing. Other notifications and the native Support Details diagnostics remain available.
 - Use the panel's eye button to collapse it to a small icon or show its details again. The local choice survives level and scene changes until the page reloads. Collapsing the panel leaves shared vision and any active GM preview running; the amber preview border remains visible.
 - Players share non-Hidden PC sight independently of selection or sheet permissions. Sources on other levels stay initialized; use native level navigation to see the corresponding deck. Each deck uses its own polygons and fog, preventing an upper deck revealing rooms below it. Native walls, illumination, senses and surface restrictions remain in effect. Connected player clients also record real PC sight on unviewed decks; switching decks first flushes pending history. GM preview never contributes to this recorder.
 - GMs retain the normal view on plain selection. **Ctrl+click** a PC (Shift preserves multiple selection), or select a PC and press **Vision preview**. Preview always uses the entire eligible party. The panel lists sources and offers **Exit vision preview**. Scene changes close it; level changes within the scene preserve it. Preview never commits new fog exploration.

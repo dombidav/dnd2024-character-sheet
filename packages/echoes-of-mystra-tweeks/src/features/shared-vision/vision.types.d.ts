@@ -61,6 +61,7 @@ import {
 
 /** Only the verified CONFIG surfaces consumed by this module. */
 export interface CampaignConfig {
+    ui: { notifications: typeof foundry.applications.ui.Notifications };
     AmbientLight: {
         documentClass: typeof AmbientLightDocumentV14;
     };
