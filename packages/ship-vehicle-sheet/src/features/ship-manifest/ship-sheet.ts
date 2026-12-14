@@ -85,6 +85,8 @@ const views = [
     { key: 'log', label: 'Log' },
 ] as const;
 const shipRenderSummary = Symbol('ship render summary');
+const compactViewport =
+    '(max-width: 640px), (max-height: 480px), (pointer: coarse)';
 const scopes = [
     { value: 'ship', label: 'Ship' },
     { value: 'crew', label: 'Crew' },
@@ -118,6 +120,18 @@ function dateBoundary(value: string, isEnd = false): number {
 
 function getRenderSummary(ship: ShipState) {
     return { crew: crewTotals(ship), load: getLoadContext(ship) };
+}
+
+function getMobilePosition(view: Window) {
+    const viewport = view.visualViewport;
+    const width = viewport?.width ?? view.innerWidth;
+    const height = viewport?.height ?? view.innerHeight;
+    return {
+        width: width * 0.9,
+        height: height * 0.9,
+        left: (viewport?.offsetLeft ?? 0) + width * 0.05,
+        top: (viewport?.offsetTop ?? 0) + height * 0.05,
+    };
 }
 
 export function registerShipSheet(): void {
@@ -175,6 +189,7 @@ export function registerShipSheet(): void {
         #forecastDays = 5;
         #rationViewDay: number | undefined;
         #worldTimeHook: number | undefined;
+        #stopMobileRotation: (() => void) | undefined;
 
         override get title(): string {
             return '';
@@ -185,22 +200,37 @@ export function registerShipSheet(): void {
             options: HandlebarsRenderOptions,
         ): Promise<void> {
             await super._preFirstRender(context, options);
-            if (
-                !window.matchMedia(
-                    '(max-width: 640px), (max-height: 480px), (pointer: coarse)',
-                ).matches
-            )
-                return;
-
-            const viewport = window.visualViewport;
-            const width = viewport?.width ?? window.innerWidth;
-            const height = viewport?.height ?? window.innerHeight;
+            if (!window.matchMedia(compactViewport).matches) return;
             options.position = {
                 ...options.position,
-                width: width * 0.9,
-                height: height * 0.9,
-                left: (viewport?.offsetLeft ?? 0) + width * 0.05,
-                top: (viewport?.offsetTop ?? 0) + height * 0.05,
+                ...getMobilePosition(window),
+            };
+        }
+
+        protected override async _onFirstRender(
+            context: object,
+            options: HandlebarsRenderOptions,
+        ): Promise<void> {
+            await super._onFirstRender(context, options);
+            const view = this.element.ownerDocument.defaultView;
+            const compact = view?.matchMedia(compactViewport);
+            if (!view || !compact?.matches) return;
+
+            const orientation = view.matchMedia('(orientation: landscape)');
+            let frame: number | undefined;
+            const onRotation = () => {
+                if (frame !== undefined) view.cancelAnimationFrame(frame);
+                // Run after Foundry's resize handler clamps the old window size.
+                frame = view.requestAnimationFrame(() => {
+                    frame = undefined;
+                    if (compact.matches && this.rendered && !this.minimized)
+                        this.setPosition(getMobilePosition(view));
+                });
+            };
+            orientation.addEventListener('change', onRotation);
+            this.#stopMobileRotation = () => {
+                orientation.removeEventListener('change', onRotation);
+                if (frame !== undefined) view.cancelAnimationFrame(frame);
             };
         }
 
@@ -654,6 +684,8 @@ export function registerShipSheet(): void {
         }
 
         protected override _onClose(options: ApplicationClosingOptions): void {
+            this.#stopMobileRotation?.();
+            this.#stopMobileRotation = undefined;
             this.#stopRationUpdates();
             super._onClose(options);
         }

@@ -4,7 +4,7 @@ Ship Manifest adds a **Ship** Actor type (`ship-vehicle-sheet.ship`) to Foundry 
 
 ## Use the sheet
 
-On phones and other compact screens, the Ship Manifest opens centered at 90% of the visible viewport width and height.
+On phones and other compact screens, the Ship Manifest opens centered at 90% of the visible viewport width and height. Rotating the screen recenters and resizes an open sheet.
 
 The **Ship treasury** on Overview records the shared CP, SP, GP and PP balances. Owners can edit the balances in Edit mode. Treasury changes appear in the ship log.
 
