@@ -37,8 +37,15 @@ function install() {
     const render = vi.fn();
     const output = { destroy: vi.fn() };
     const config = {
-        Canvas: { fogManager: NativeFog, visibilityFilter: NativeFilter },
+        AmbientLight: { documentClass: class {} },
+        Canvas: {
+            fogManager: NativeFog,
+            visibilityFilter: NativeFilter,
+            lightSourceClass: class {},
+            darknessSourceClass: class {},
+        },
     };
+    vi.stubGlobal('Hooks', { on: vi.fn() });
     vi.stubGlobal('game', { user: { isGM: true } });
     vi.stubGlobal('CONFIG', config);
     vi.stubGlobal('canvas', {

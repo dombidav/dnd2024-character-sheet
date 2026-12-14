@@ -1,4 +1,5 @@
 import { MODULE_ID } from '../../module-id.ts';
+import { type AmbientLightDocumentV14 } from '../exploration/exploration.types.js';
 import {
     canShareVision,
     isPCIdentity,
@@ -40,8 +41,8 @@ export function isSharedSource(
 
 export function refreshSources(): void {
     if (!canvas?.ready) return;
-    for (const document of canvas.scene!.tokens) {
-        const native = document as TokenDocumentV14;
+    for (const document of [...canvas.scene!.tokens, ...canvas.scene!.lights]) {
+        const native = document as TokenDocumentV14 | AmbientLightDocumentV14;
         // Roster/settings edits can add a source on a deck excluded by native rendering.
         // Reuse Foundry's create/destroy lifecycle; unchanged documents allocate no promises.
         if (native.viewed !== native.rendered)
@@ -72,8 +73,10 @@ export function registerVision(): void {
                 super.viewed ||
                 (!!this.parent?.isView &&
                     (state.isSharedVisionEnabled || state.isPreviewEnabled) &&
-                    isPCToken(this) &&
-                    this.sight.enabled)
+                    ((isPCToken(this) && this.sight.enabled) ||
+                        (state.isSharedVisionEnabled &&
+                            !game.user.isGM &&
+                            (this.light.dim !== 0 || this.light.bright !== 0))))
             );
         }
     }
@@ -102,7 +105,8 @@ export function registerVision(): void {
         // boolean-name-exempt: native Foundry Token light-source method.
         protected override _isLightSource(): boolean {
             return (
-                (!canvas?.level ||
+                (!game.user.isGM ||
+                    !canvas?.level ||
                     this.document.includedInLevel(canvas.level)) &&
                 super._isLightSource()
             );

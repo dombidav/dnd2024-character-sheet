@@ -83,6 +83,7 @@ class NativeScene {
 }
 
 class NativeTokenDocument {
+    light = { dim: 0, bright: 0 };
     actorId = 'pc-b';
     parent = { isView: true };
     sight = { enabled: true };

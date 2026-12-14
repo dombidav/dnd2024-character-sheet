@@ -8,9 +8,23 @@ export declare class FogManagerV14
 {
     // boolean-name-exempt: native Foundry v14 FogManager getter.
     get sharedExploration(): boolean;
+    _handleReset(): Promise<void>;
     protected _unionizeSharedExploration(
         fogs: FogDocumentV14[],
     ): Promise<{ texture: PIXI.RenderTexture; updateData: object | null }>;
+}
+
+/** v14 canvas documents can be retained without changing their level membership. */
+export declare class AmbientLightDocumentV14 extends foundry.documents
+    .AmbientLightDocument<foundry.documents.Scene | null> {
+    // boolean-name-exempt: native CanvasDocument getter.
+    get viewed(): boolean;
+    _refreshViewedState(): Promise<void>;
+}
+
+/** v14 level inference is not yet declared by the installed Canvas types. */
+export interface CanvasLevelsV14 extends foundry.canvas.Canvas {
+    inferLevelFromElevation(elevation: number): foundry.documents.Level;
 }
 
 export declare class VisibilityFilterV14

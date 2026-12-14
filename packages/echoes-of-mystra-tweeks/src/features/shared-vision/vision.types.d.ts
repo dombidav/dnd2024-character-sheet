@@ -56,10 +56,14 @@ import {
 import {
     type FogManagerV14,
     type VisibilityFilterV14,
+    type AmbientLightDocumentV14,
 } from '../exploration/exploration.types.js';
 
 /** Only the verified CONFIG surfaces consumed by this module. */
 export interface CampaignConfig {
+    AmbientLight: {
+        documentClass: typeof AmbientLightDocumentV14;
+    };
     Note: {
         objectClass: typeof foundry.canvas.placeables.Note<foundry.documents.NoteDocument>;
     };
@@ -69,6 +73,14 @@ export interface CampaignConfig {
         documentClass: typeof TokenDocumentV14;
     };
     Canvas: {
+        lightSourceClass: typeof foundry.canvas.sources.PointLightSource<
+            | foundry.canvas.placeables.Token
+            | foundry.canvas.placeables.AmbientLight
+        >;
+        darknessSourceClass: typeof foundry.canvas.sources.PointDarknessSource<
+            | foundry.canvas.placeables.Token
+            | foundry.canvas.placeables.AmbientLight
+        >;
         visionSourceClass: typeof foundry.canvas.sources.PointVisionSource<foundry.canvas.placeables.Token>;
         fogManager: typeof FogManagerV14;
         visibilityFilter: typeof VisibilityFilterV14;

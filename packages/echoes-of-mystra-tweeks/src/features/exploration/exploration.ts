@@ -4,13 +4,134 @@ import {
     type FogManagerV14,
     type FogDocumentV14,
     type VisibilityFilterV14,
+    type AmbientLightDocumentV14,
+    type CanvasLevelsV14,
 } from './exploration.types.js';
 import { type FoundryBlendModes } from '../shared-vision/vision.types.js';
+import { BackgroundExploration } from './background.ts';
+import { type Point, type ElevatedPoint } from '@common/_types.mjs';
 
 export function registerExploration(): void {
+    const background = new BackgroundExploration();
+    const BaseLightDocument = CONFIG.AmbientLight
+        .documentClass as typeof AmbientLightDocumentV14;
+    class SharedLightDocument extends BaseLightDocument {
+        // boolean-name-exempt: native CanvasDocument getter.
+        override get viewed(): boolean {
+            return (
+                super.viewed ||
+                (!!this.parent?.isView &&
+                    !game.user.isGM &&
+                    state.isSharedVisionEnabled)
+            );
+        }
+    }
+    CONFIG.AmbientLight.documentClass = SharedLightDocument;
+    const BaseLight = CONFIG.Canvas.lightSourceClass;
+    class LevelLight extends BaseLight {
+        // boolean-name-exempt: native source visibility-test method.
+        override testPoint(point: ElevatedPoint): boolean {
+            const level = (canvas as CanvasLevelsV14).inferLevelFromElevation(
+                point.elevation,
+            );
+            return (
+                (!this.object || this.object.document.includedInLevel(level)) &&
+                super.testPoint(point)
+            );
+        }
+        override drawMeshes(): ReturnType<
+            InstanceType<typeof BaseLight>['drawMeshes']
+        > {
+            if (
+                canvas?.level &&
+                this.object &&
+                !this.object.document.includedInLevel(canvas.level)
+            )
+                // Native EffectsCanvasGroup accepts missing meshes; installed types require every key.
+                return {} as ReturnType<
+                    InstanceType<typeof BaseLight>['drawMeshes']
+                >;
+            return super.drawMeshes();
+        }
+        override get hasActiveLayer(): boolean {
+            return (
+                super.hasActiveLayer &&
+                (!canvas?.level ||
+                    !this.object ||
+                    this.object.document.includedInLevel(canvas.level))
+            );
+        }
+    }
+    CONFIG.Canvas.lightSourceClass = LevelLight;
+    const BaseDarkness = CONFIG.Canvas.darknessSourceClass;
+    class LevelDarkness extends BaseDarkness {
+        override drawMeshes(): ReturnType<
+            InstanceType<typeof BaseDarkness>['drawMeshes']
+        > {
+            if (
+                canvas?.level &&
+                this.object &&
+                !this.object.document.includedInLevel(canvas.level)
+            )
+                // Native EffectsCanvasGroup accepts missing meshes; installed types require every key.
+                return {} as ReturnType<
+                    InstanceType<typeof BaseDarkness>['drawMeshes']
+                >;
+            return super.drawMeshes();
+        }
+        // boolean-name-exempt: native source visibility-test method.
+        override testPoint(point: Point & Partial<ElevatedPoint>): boolean {
+            // Native darkness is vertically unbounded. Retained off-deck sources must not blind
+            // PCs on unrelated decks merely because their two-dimensional coordinates overlap.
+            const level =
+                point.elevation === undefined
+                    ? canvas?.level
+                    : (canvas as CanvasLevelsV14).inferLevelFromElevation(
+                          point.elevation,
+                      );
+            return (
+                (!level ||
+                    !this.object ||
+                    this.object.document.includedInLevel(level)) &&
+                super.testPoint(point)
+            );
+        }
+        override get hasActiveLayer(): boolean {
+            return (
+                super.hasActiveLayer &&
+                (!canvas?.level ||
+                    !this.object ||
+                    this.object.document.includedInLevel(canvas.level))
+            );
+        }
+    }
+    CONFIG.Canvas.darknessSourceClass = LevelDarkness;
+    Hooks.on('visibilityRefresh', () => background.capture());
+    Hooks.on('canvasReady', () => background.capture());
+    for (const hook of [
+        'createRegion',
+        'updateRegion',
+        'deleteRegion',
+        'createRegionBehavior',
+        'updateRegionBehavior',
+        'deleteRegionBehavior',
+    ])
+        Hooks.on(hook, () => background.invalidate());
     // Verified against v14.369 installed source and official v14.370 API documentation.
     const BaseFog = CONFIG.Canvas.fogManager as typeof FogManagerV14;
     class PlayerFog extends BaseFog {
+        override async clear(): Promise<void> {
+            try {
+                await background.clear();
+            } finally {
+                await super.clear();
+            }
+        }
+
+        override async _handleReset(): Promise<void> {
+            background.discard();
+            await super._handleReset();
+        }
         override commit(): void {
             if (state.isPreviewActive || state.isPreviewLoading) return;
             super.commit();
