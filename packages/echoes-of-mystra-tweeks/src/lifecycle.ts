@@ -8,6 +8,7 @@ import { registerRuler } from './features/ruler-los/ruler.ts';
 import { registerControls } from './features/shared-vision/controls.ts';
 import { MODULE_ID } from './module-id.ts';
 import { registerResolutionNotifications } from './features/resolution-notifications/resolution.ts';
+import { registerTokenizerFolders } from './features/tokenizer-folders/folders.ts';
 import {
     registerElevationLabels,
     loadElevationSetting,
@@ -16,6 +17,7 @@ import {
 export function onInit(): void {
     if (game.system.id !== 'dnd5e') return;
     registerResolutionNotifications();
+    registerTokenizerFolders();
     registerSettings();
     registerVision();
     registerElevationLabels();
