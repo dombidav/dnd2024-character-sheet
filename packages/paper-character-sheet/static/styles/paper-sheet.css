@@ -990,6 +990,7 @@
     }
 }
 
+.paper-character-sheet .paper-action-tabs,
 .paper-character-sheet .paper-storage-tabs,
 .paper-character-sheet .paper-storage-locations {
     display: flex;
@@ -998,12 +999,22 @@
     margin-bottom: 0.55rem;
 }
 
+.paper-character-sheet .paper-action-tabs button,
 .paper-character-sheet .paper-storage-tabs button,
 .paper-character-sheet .paper-storage-locations button {
     min-width: 0;
     min-height: 2.25rem;
     height: auto;
     line-height: 1.25;
+}
+
+.paper-character-sheet .paper-action-tabs button {
+    flex: 1 1 auto;
+
+    &[aria-pressed='true'] {
+        background: var(--paper-brass-wash);
+        border-color: var(--paper-rule);
+    }
 }
 
 .paper-character-sheet .paper-storage-locations button {

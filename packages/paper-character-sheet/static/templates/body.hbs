@@ -97,10 +97,41 @@
                         <div><dt>Passive Perception</dt><dd>{{#if isEditing}}<button type="button" data-action="paperStat" data-stat="perception" aria-label="Configure Passive Perception">{{passivePerception}}</button>{{else}}{{passivePerception}}{{/if}}</dd></div>
                     </dl>
                     <details open class="paper-panel" data-section="actions">
-                        <summary><span aria-hidden="true">✦</span> Weapons &amp; cantrips</summary>
-                        {{> paperSearch key="actions" query=search.actions label="Search weapons and cantrips"}}
-                        {{> paperRows rows=actions}}
-                        {{#if actions}}<p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>{{/if}}
+                        <summary><span aria-hidden="true">✦</span> Actions</summary>
+                        <div class="paper-action-tabs" role="group" aria-label="Action view">
+                            <button type="button" data-action="paperActionView" data-action-view="weapons" aria-pressed="{{#if isUtilizeView}}false{{else}}true{{/if}}">Weapons &amp; cantrips</button>
+                            <button type="button" data-action="paperActionView" data-action-view="utilize" aria-pressed="{{isUtilizeView}}">Utilize ({{utilizeCount}})</button>
+                        </div>
+                        {{#if isUtilizeView}}
+                            {{#if utilizeRows}}
+                                {{> paperSearch key="utilize" query=search.utilize label="Search Utilize actions"}}
+                                <ul class="paper-items">
+                                    {{#each utilizeRows}}
+                                        <li data-item-id="{{id}}" data-paper-item="{{label}} {{name}} {{summary}}">
+                                            {{#if img}}<img src="{{img}}" alt="" loading="lazy">{{/if}}
+                                            <div class="paper-item-title">
+                                                <div class="paper-item-heading"><strong>{{label}}</strong></div>
+                                                <small>{{name}}{{#if hasRemainingUses}} · Uses left {{remainingUses}}{{/if}}</small>
+                                                <p class="paper-item-preview">{{summary}}</p>
+                                            </div>
+                                            {{#if canOpenDetails}}
+                                                <div class="paper-buttons">
+                                                    {{#if activityId}}<button type="button" data-action="paperItem" data-operation="utilize" data-activity-id="{{activityId}}" aria-label="Use {{name}} to {{label}}" {{#unless canUse}}disabled{{/unless}}>Use</button>{{/if}}
+                                                    <button type="button" data-action="paperItem" data-operation="edit" aria-label="View details for {{name}}">Details</button>
+                                                </div>
+                                            {{/if}}
+                                        </li>
+                                    {{/each}}
+                                </ul>
+                                <p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>
+                            {{else}}
+                                <p class="paper-empty">No Utilize actions found in your gear.</p>
+                            {{/if}}
+                        {{else}}
+                            {{> paperSearch key="actions" query=search.actions label="Search weapons and cantrips"}}
+                            {{> paperRows rows=actions}}
+                            {{#if actions}}<p class="paper-empty" data-paper-no-matches hidden>No matching entries.</p>{{/if}}
+                        {{/if}}
                     </details>
                     <details open class="paper-panel" data-section="recovery">
                         <summary>Recovery &amp; conditions</summary>

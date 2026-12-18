@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    ABILITIES,
+    SKILLS,
+} from '../../../src/features/paper-sheet/paper-sheet-data.ts';
 import { registerPaperSheet } from '../../../src/features/paper-sheet/paper-sheet.ts';
 import { MODULE_ID } from '../../../src/module-id.ts';
 
 class NativeSheet {
     isEditable = true;
+    element = { querySelector: vi.fn() };
     renderChild = vi.fn(async (app: object) => app);
     render = vi.fn();
 
@@ -27,6 +32,11 @@ const registerSheet = vi.fn<
             DEFAULT_OPTIONS: {
                 actions: {
                     paperView(
+                        this: NativeSheet,
+                        event: object,
+                        target: object,
+                    ): Promise<void>;
+                    paperActionView(
                         this: NativeSheet,
                         event: object,
                         target: object,
@@ -183,6 +193,137 @@ describe('Paper Character Sheet', () => {
         sheet.isEditable = false;
         await paperItem.call(sheet, event, target);
         expect(use).toHaveBeenCalledOnce();
+    });
+
+    it('uses the specific carryable Utilize activity and rechecks the item and its charges', async () => {
+        registerPaperSheet();
+        const Sheet = registerSheet.mock.calls[0]![2];
+        const uses = { max: 10, value: 3 };
+        const stabilize = vi.fn();
+        const escape = vi.fn();
+        const useItem = vi.fn();
+        const item = Object.assign(new Item(), {
+            id: 'kit',
+            name: 'Field medic supplies',
+            type: 'consumable',
+            isOwner: true,
+            identifier: 'healers-kit',
+            displayCard: vi.fn(),
+            use: useItem,
+            system: {
+                quantity: 1,
+                container: 'backpack',
+                uses,
+                activities: {
+                    contents: [
+                        {
+                            id: 'escape',
+                            name: 'Escape Check',
+                            canUse: true,
+                            use: escape,
+                        },
+                        {
+                            id: 'stabilize',
+                            name: 'Stabilize',
+                            canUse: true,
+                            use: stabilize,
+                            consumption: { targets: [{ type: 'itemUses' }] },
+                        },
+                    ],
+                },
+            },
+        });
+        const trap = Object.assign(new Item(), {
+            id: 'trap',
+            name: 'Hunting Trap',
+            type: 'consumable',
+            isOwner: true,
+            displayCard: vi.fn(),
+            use: useItem,
+            system: {
+                activities: {
+                    contents: [{ id: 'save', name: 'Save', use: escape }],
+                },
+            },
+        });
+        const secret = Object.assign(new Item(), {
+            ...trap,
+            id: 'secret',
+            system: { identified: false },
+        });
+        const items = Object.assign([item, trap, secret], {
+            get: (id: string) => (id === item.id ? item : undefined),
+        });
+        const sheet = new Sheet({
+            items,
+            appliedEffects: [],
+            testUserPermission: () => true,
+            system: {
+                attributes: { init: { total: 0 }, movement: { speeds: {} } },
+                details: {},
+                skills: Object.fromEntries(
+                    Object.keys(SKILLS).map((key) => [
+                        key,
+                        { ability: 'dex', total: 0, value: 0 },
+                    ]),
+                ),
+                abilities: Object.fromEntries(
+                    Object.keys(ABILITIES).map((key) => [
+                        key,
+                        { mod: 0, save: { value: 0 } },
+                    ]),
+                ),
+            },
+        });
+        const { paperActionView, paperItem } = Sheet.DEFAULT_OPTIONS.actions;
+        expect(await sheet._preparePartContext('body', {})).toMatchObject({
+            utilizeCount: 2,
+            utilizeRows: [],
+        });
+        await paperActionView.call(
+            sheet,
+            {},
+            { dataset: { actionView: 'utilize' } },
+        );
+        expect(await sheet._preparePartContext('body', {})).toMatchObject({
+            utilizeRows: [
+                {
+                    id: 'trap',
+                    canUse: false,
+                    activityId: undefined,
+                    canOpenDetails: true,
+                },
+                {
+                    id: 'kit',
+                    canUse: true,
+                    activityId: 'stabilize',
+                    remainingUses: 3,
+                },
+            ],
+        });
+
+        const target = {
+            dataset: { operation: 'utilize', activityId: 'escape' },
+            closest: () => ({ dataset: { itemId: 'kit' } }),
+        };
+        const event = {};
+        await paperItem.call(sheet, event, target);
+        target.dataset.activityId = 'stabilize';
+        await paperItem.call(sheet, event, target);
+        uses.value = 0;
+        await paperItem.call(sheet, event, target);
+        expect(await sheet._preparePartContext('body', {})).toMatchObject({
+            utilizeRows: [
+                { id: 'trap' },
+                { id: 'kit', canUse: false, remainingUses: 0 },
+            ],
+        });
+        expect(stabilize).toHaveBeenCalledExactlyOnceWith(
+            { event },
+            { options: { sheet } },
+        );
+        expect(escape).not.toHaveBeenCalled();
+        expect(useItem).not.toHaveBeenCalled();
     });
 
     it('updates the embedded equipment state and ignores stale or unsupported toggles', async () => {

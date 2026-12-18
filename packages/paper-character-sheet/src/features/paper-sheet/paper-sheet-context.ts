@@ -13,6 +13,11 @@ import {
 } from './paper-sheet-inventory.ts';
 import { getWorkflowAvailability } from './paper-sheet-native.ts';
 import {
+    getUtilizeDefinition,
+    prepareUtilizeRow,
+} from './paper-sheet-utilize.ts';
+import { type PaperUtilizeRow } from './paper-sheet-utilize.types.js';
+import {
     VIEWS,
     canToggleSpellPreparation,
     canUseItem,
@@ -86,6 +91,8 @@ export async function preparePaperContext(
     const view = state.view;
     const rows: PaperItemRow[] = [];
     const actions: PaperItemRow[] = [];
+    const utilizeRows: PaperUtilizeRow[] = [];
+    let utilizeCount = 0;
     const classFeatures: PaperItemRow[] = [];
     const speciesTraits: PaperItemRow[] = [];
     const feats: PaperItemRow[] = [];
@@ -98,9 +105,20 @@ export async function preparePaperContext(
     );
     for (const item of actor.items) {
         if (!isPaperItem(item)) continue;
+        if (view === 'character' && isInventoryItem(item)) {
+            const definition = getUtilizeDefinition(item, isGM);
+            if (definition) {
+                utilizeCount++;
+                if (state.isUtilizeView)
+                    utilizeRows.push(
+                        prepareUtilizeRow(item, definition, canEdit),
+                    );
+            }
+        }
         const isInView =
             view === 'character'
-                ? item.type === 'feat' || isCombatItem(item.type, item)
+                ? item.type === 'feat' ||
+                  (!state.isUtilizeView && isCombatItem(item.type, item))
                 : view === 'spells'
                   ? item.type === 'spell'
                   : view === 'inventory'
@@ -218,10 +236,14 @@ export async function preparePaperContext(
         title: VIEWS[view],
     };
     const { attributes, details } = actor.system;
-    if (view === 'character')
+    if (view === 'character') {
+        utilizeRows.sort((a, b) => a.label.localeCompare(b.label));
         return {
             ...common,
             actions,
+            isUtilizeView: state.isUtilizeView,
+            utilizeCount,
+            utilizeRows,
             classFeatures,
             speciesTraits,
             feats,
@@ -238,6 +260,7 @@ export async function preparePaperContext(
             death: attributes.death,
             effects: actor.appliedEffects.map((effect) => effect.name),
         };
+    }
     if (view === 'spells')
         return {
             ...common,

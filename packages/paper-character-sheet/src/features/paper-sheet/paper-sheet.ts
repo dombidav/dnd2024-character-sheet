@@ -1,5 +1,6 @@
 import { preparePaperContext } from './paper-sheet-context.ts';
 import { createPaperInputs } from './paper-sheet-inputs.ts';
+import { getUsableUtilizeActivity } from './paper-sheet-utilize.ts';
 import {
     type ApplicationClosingOptions,
     type ApplicationRenderContext,
@@ -92,6 +93,7 @@ export function registerPaperSheet(): void {
             sheetConfig: true,
             actions: {
                 paperView: PaperCharacterSheet.#selectView,
+                paperActionView: PaperCharacterSheet.#selectActionView,
                 paperMode: PaperCharacterSheet.#toggleMode,
                 paperRoll: PaperCharacterSheet.#roll,
                 paperItem: PaperCharacterSheet.#itemAction,
@@ -116,6 +118,7 @@ export function registerPaperSheet(): void {
         };
 
         #view: PaperView = 'character';
+        #isUtilizeView = false;
         #isEditing = false;
         #showContainers = false;
         #storageId = carriedGear.id;
@@ -125,6 +128,7 @@ export function registerPaperSheet(): void {
         #pendingItemUpdates = new Set<string>();
         #search = {
             actions: '',
+            utilize: '',
             'class-features': '',
             spells: '',
             inventory: '',
@@ -189,6 +193,7 @@ export function registerPaperSheet(): void {
             );
             return preparePaperContext(partId, base, this.actor, {
                 view: this.#view,
+                isUtilizeView: this.#isUtilizeView,
                 canReadStats: this.#canReadStats,
                 canEdit: this.isEditable,
                 isEditing: this.#isEditing,
@@ -322,6 +327,29 @@ export function registerPaperSheet(): void {
                 parts: ['summary', 'navigation', 'body'],
             };
             await this.render(options);
+        }
+
+        static async #selectActionView(
+            this: PaperCharacterSheet,
+            _event: PointerEvent,
+            target: HTMLElement,
+        ): Promise<void> {
+            const view = target.dataset.actionView;
+            if (
+                !this.#canReadStats ||
+                this.#view !== 'character' ||
+                (view !== 'weapons' && view !== 'utilize') ||
+                this.#isUtilizeView === (view === 'utilize')
+            )
+                return;
+            this.#isUtilizeView = view === 'utilize';
+            const options: Partial<HandlebarsRenderOptions> = {
+                parts: ['body'],
+            };
+            await this.render(options);
+            this.element
+                .querySelector<HTMLElement>(`[data-action-view="${view}"]`)
+                ?.focus();
         }
 
         static async #toggleTheme(this: PaperCharacterSheet): Promise<void> {
@@ -460,13 +488,35 @@ export function registerPaperSheet(): void {
             } else if (target.dataset.operation === 'chat') {
                 await item.displayCard();
             } else if (
-                target.dataset.operation === 'use' &&
-                !this.#pendingUses.has(id) &&
-                canUseItem(item)
+                (operation === 'use' || operation === 'utilize') &&
+                !this.#pendingUses.has(id)
             ) {
+                const activityId = target.dataset.activityId;
+                const activity =
+                    operation === 'utilize' &&
+                    this.#view === 'character' &&
+                    this.#isUtilizeView &&
+                    activityId &&
+                    isInventoryItem(item)
+                        ? getUsableUtilizeActivity(
+                              item,
+                              activityId,
+                              game.user.isGM,
+                          )
+                        : undefined;
+                if (
+                    operation === 'utilize' ? !activity?.use : !canUseItem(item)
+                )
+                    return;
                 this.#pendingUses.add(id);
                 try {
-                    await item.use({ event }, { options: { sheet: this } });
+                    if (activity?.use)
+                        await activity.use(
+                            { event },
+                            { options: { sheet: this } },
+                        );
+                    else
+                        await item.use({ event }, { options: { sheet: this } });
                 } finally {
                     this.#pendingUses.delete(id);
                 }

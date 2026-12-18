@@ -11,7 +11,7 @@ import { type PaperContainerCapacity } from './paper-sheet-inventory.types.js';
 export type PaperView = 'character' | 'spells' | 'inventory' | 'details';
 
 export type PaperSearchQueries = Record<
-    'actions' | 'class-features' | 'spells' | 'inventory',
+    'actions' | 'utilize' | 'class-features' | 'spells' | 'inventory',
     string
 >;
 
@@ -23,6 +23,7 @@ export interface PaperInputPermissions {
 
 export interface PaperRenderState {
     view: PaperView;
+    isUtilizeView: boolean;
     canReadStats: boolean;
     canEdit: boolean;
     isEditing: boolean;
@@ -213,12 +214,15 @@ export interface NativeChildRenderer {
 
 export interface PaperItem {
     hasRecharge?: boolean;
+    readonly isHidden?: boolean;
     system: {
         activities?: Pick<
             Collection<string, PaperActivity>,
             'some' | 'contents'
         >;
         quantity?: number;
+        source?: { rules?: string };
+        uses?: { max?: number | null; value?: number };
         container?: string | null;
         level?: number;
         type?: { value?: string; baseItem?: string };
@@ -247,6 +251,14 @@ export interface PaperActivity {
     readonly canUse: boolean;
     readonly isHidden: boolean;
     readonly name: string;
+    readonly id?: string;
+    readonly consumption?: {
+        targets?: readonly { type: string; target?: string | null }[];
+    };
+    use?(
+        config: { event: PointerEvent },
+        dialog: { options: { sheet: PaperDialogHost } },
+    ): Promise<unknown>;
     readonly labels?: {
         toHit?: string;
         damages?: readonly { formula?: string; label?: string }[];
