@@ -506,11 +506,13 @@ export async function editShipRow(
             const row = ship.officers.find((item) => item.id === rowId);
             title = 'Officer or specialist';
             const fields = [
-                field('name', 'Name', row?.name ?? ''),
                 field('actorId', 'Linked Actor', row?.actorId ?? '', {
                     kind: 'select',
                     choices: officerActorChoices(actor.id, row?.actorId ?? ''),
                 }),
+                isAddingOfficer
+                    ? field('unlinkedName', 'Name', '', { isRequired: true })
+                    : field('name', 'Name', row?.name ?? ''),
                 field('role', 'Ship role', row?.role ?? ''),
                 field('specialty', 'Specialty', row?.specialty ?? ''),
                 field('stationId', 'Station led', row?.stationId ?? '', {
@@ -537,7 +539,9 @@ export async function editShipRow(
                 throw new Error(
                     'Choose an accessible world Actor or leave the link blank.',
                 );
-            name = text(data, 'name') || linked?.name || '';
+            name = isAddingOfficer
+                ? (actorId ? linked?.name : text(data, 'unlinkedName')) || ''
+                : text(data, 'name') || linked?.name || '';
             if (!name)
                 throw new Error('Enter a name or choose a linked Actor.');
             if (

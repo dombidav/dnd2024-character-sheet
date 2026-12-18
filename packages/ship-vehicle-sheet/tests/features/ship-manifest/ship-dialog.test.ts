@@ -12,7 +12,10 @@ it('clamps crew quality on input and keeps the form open for an invalid submissi
         valueAsNumber: 0,
     });
     class NativeDialog extends EventTarget {
-        element = { querySelector: () => quality };
+        element = {
+            querySelector: (selector: string) =>
+                selector.includes('loyalty') ? quality : null,
+        };
 
         constructor(
             private readonly options: {
@@ -76,4 +79,66 @@ it('clamps crew quality on input and keeps the form open for an invalid submissi
     await dialog._onSubmit(button, event);
     await expect(result).resolves.toBe('save');
     expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('fills and locks the new officer name when an Actor is selected', async () => {
+    const name = Object.assign(new EventTarget(), {
+        value: '',
+        readOnly: false,
+        required: true,
+    });
+    const actor = Object.assign(new EventTarget(), {
+        value: '',
+        selectedOptions: [{ textContent: 'No linked Actor' }],
+    });
+    class NativeDialog extends EventTarget {
+        element = {
+            querySelector: (selector: string) =>
+                selector.includes('unlinkedName')
+                    ? name
+                    : selector.includes('actorId')
+                      ? actor
+                      : null,
+        };
+
+        async _onFirstRender() {}
+    }
+    vi.stubGlobal('foundry', {
+        applications: { api: { DialogV2: NativeDialog } },
+    });
+    const renderChild = vi.fn((dialog: NativeDialog) =>
+        dialog._onFirstRender(),
+    );
+    const host = { renderChild } as unknown as ShipApplication;
+    const result = waitForShipDialog(host, {
+        window: { title: 'Officer or specialist' },
+    });
+    const [dialog] = renderChild.mock.calls[0]!;
+    await renderChild.mock.results[0]?.value;
+
+    name.value = 'Manual name';
+    actor.value = 'raj-id';
+    actor.selectedOptions = [{ textContent: 'Raj' }];
+    actor.dispatchEvent(new Event('change'));
+    expect(name).toMatchObject({
+        value: 'Raj',
+        readOnly: true,
+        required: false,
+    });
+
+    actor.value = 'another-id';
+    actor.selectedOptions = [{ textContent: 'Another Actor' }];
+    actor.dispatchEvent(new Event('change'));
+    expect(name.value).toBe('Another Actor');
+
+    actor.value = '';
+    actor.dispatchEvent(new Event('change'));
+    expect(name).toMatchObject({
+        value: 'Manual name',
+        readOnly: false,
+        required: true,
+    });
+
+    dialog.dispatchEvent(new Event('close'));
+    await expect(result).resolves.toBeNull();
 });

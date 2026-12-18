@@ -21,6 +21,25 @@ export function waitForShipDialog(
     class ShipDialog extends foundry.applications.api.DialogV2 {
         protected override async _onFirstRender(): Promise<void> {
             await super._onFirstRender();
+            const name = this.element.querySelector<HTMLInputElement>(
+                'input[name="unlinkedName"]',
+            );
+            if (name) {
+                const actor = this.element.querySelector<HTMLSelectElement>(
+                    'select[name="actorId"]',
+                );
+                if (actor) {
+                    let manualName = name.value;
+                    actor.addEventListener('change', () => {
+                        if (!name.readOnly) manualName = name.value;
+                        name.readOnly = !!actor.value;
+                        name.required = !name.readOnly;
+                        name.value = name.readOnly
+                            ? (actor.selectedOptions[0]?.textContent ?? '')
+                            : manualName;
+                    });
+                }
+            }
             const quality = this.element.querySelector<HTMLInputElement>(
                 'input[name="loyalty"], input[name="skill"]',
             );
