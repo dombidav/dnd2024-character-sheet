@@ -210,7 +210,8 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         heightFt,
         capacityKg,
         treasury,
-        baseQuality,
+        loyalty,
+        skill,
         floodingLevel,
         components,
         sailors,
@@ -234,7 +235,8 @@ export function snapshotShip(actor: foundry.documents.Actor): ShipState {
         heightFt,
         capacityKg,
         treasury,
-        baseQuality,
+        loyalty,
+        skill,
         floodingLevel,
         components,
         sailors,
@@ -266,13 +268,6 @@ export async function editShipDetails(
         decimal('beamFt', 'Beam (ft)', ship.beamFt),
         decimal('heightFt', 'Height (ft)', ship.heightFt),
         decimal('capacityKg', 'Cargo capacity (kg)', ship.capacityKg),
-        integer(
-            'baseQuality',
-            'Base crew quality',
-            ship.baseQuality,
-            -MAX_BASE_CREW_QUALITY,
-            MAX_BASE_CREW_QUALITY,
-        ),
         ...(isGm
             ? [
                   integer(
@@ -363,6 +358,36 @@ export async function confirmLoadChange(
     });
     if (choice !== 'confirm') return null;
     return detail ? `${detail} · ${load}` : load;
+}
+
+export async function editCrewRating(
+    actor: foundry.documents.Actor,
+    host: ShipApplication,
+    key: 'loyalty' | 'skill',
+): Promise<ShipChange | null> {
+    const ship = getShipState(actor);
+    const label = key === 'loyalty' ? 'Loyalty' : 'Skill';
+    const previous = ship[key];
+    const fields = [
+        integer(
+            key,
+            label,
+            previous,
+            -MAX_BASE_CREW_QUALITY,
+            MAX_BASE_CREW_QUALITY,
+        ),
+    ];
+    const data = await ask(host, label, fields);
+    if (!data) return null;
+    const next = quantityAt(data, fields, key);
+    if (next === previous) return null;
+    return {
+        scope: 'crew',
+        watched: crewScopes,
+        summary: `Updated crew ${label.toLowerCase()}`,
+        detail: `${label}: ${previous} → ${next}`,
+        update: { [`system.${key}`]: next },
+    };
 }
 
 export async function editShipSailors(

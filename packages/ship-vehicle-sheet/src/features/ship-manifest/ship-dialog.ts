@@ -22,7 +22,7 @@ export function waitForShipDialog(
         protected override async _onFirstRender(): Promise<void> {
             await super._onFirstRender();
             const quality = this.element.querySelector<HTMLInputElement>(
-                'input[name="baseQuality"]',
+                'input[name="loyalty"], input[name="skill"]',
             );
             if (!quality) return;
             const min = Number(quality.min);

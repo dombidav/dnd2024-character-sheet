@@ -1,4 +1,5 @@
 import { type ShipState } from '../ship-manifest/ship.types.js';
+import { baseCrewQuality } from '../ship-manifest/ship-state.ts';
 import { type ShipMaintenance } from './maintenance.types.js';
 
 const initialMaintenance: ShipMaintenance = {
@@ -31,7 +32,7 @@ export function effectiveQuality(ship: ShipState, day: number): number {
             effect.expiresDay === null || day < effect.expiresDay
                 ? quality + effect.modifier
                 : quality,
-        ship.baseQuality,
+        baseCrewQuality(ship),
     );
 }
 

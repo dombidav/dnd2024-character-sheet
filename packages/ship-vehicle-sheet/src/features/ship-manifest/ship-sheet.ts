@@ -48,6 +48,7 @@ import { revertLogEntry, reviewShipUndo } from './ship-undo.ts';
 import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
     addShipNote,
+    editCrewRating,
     editShipDetails,
     editShipTreasury,
     editShipRow,
@@ -59,6 +60,8 @@ import { attachShipHpInput } from './ship-hp-input.ts';
 import { getShipState, SHIP_SUBTYPE } from './ship-model.ts';
 import {
     CARGO_CATEGORIES,
+    baseCrewQuality,
+    crewQualityRatings,
     crewTotals,
     formatDate,
     formatKg,
@@ -262,7 +265,7 @@ export function registerShipSheet(): void {
                     captain: ship.captain,
                     quality: ship.maintenance?.qualityEffects.length
                         ? effectiveQuality(ship, getRationDay())
-                        : ship.baseQuality,
+                        : baseCrewQuality(ship),
                 };
             if (id === 'navigation')
                 return {
@@ -306,6 +309,8 @@ export function registerShipSheet(): void {
                     ...common,
                     crew,
                     isCrew: true,
+                    baseQuality: baseCrewQuality(ship),
+                    crewRatings: crewQualityRatings(ship),
                     canAddPerson: canEditShip && game.user.isGM,
                     sailors: ship.sailors,
                     officers: ship.officers.map((row) => {
@@ -594,7 +599,7 @@ export function registerShipSheet(): void {
                         maintenance.floodEncounterId !== game.combat.id ||
                         (game.combat.round ?? 0) > maintenance.floodRound,
                     quality: effectiveQuality(ship, day),
-                    baseQuality: ship.baseQuality,
+                    baseQuality: baseCrewQuality(ship),
                     qualityEffects: maintenance.qualityEffects.filter(
                         (effect) =>
                             effect.expiresDay === null ||
@@ -852,6 +857,8 @@ export function registerShipSheet(): void {
             if (kind === 'note') return this.#save(() => addShipNote(this));
             if (kind === 'sailors')
                 return this.#save(() => editShipSailors(this.actor, this));
+            if (kind === 'loyalty' || kind === 'skill')
+                return this.#save(() => editCrewRating(this.actor, this, kind));
             if (!isShipSection(section)) return;
             if (section === 'officers' && !row && !game.user.isGM) return;
             if (

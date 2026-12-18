@@ -47,7 +47,7 @@ function voyageChange(
 ): ShipChange {
     return {
         scope: 'voyage',
-        watched: ['voyage', 'ship', 'maintenance'],
+        watched: ['voyage', 'ship', 'maintenance', 'crew'],
         summary,
         detail,
         isGmOnly,

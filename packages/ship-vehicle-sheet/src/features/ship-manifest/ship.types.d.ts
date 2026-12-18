@@ -100,7 +100,8 @@ export interface ShipState {
     heightFt: number;
     capacityKg: number;
     treasury: ShipTreasury;
-    baseQuality: number;
+    loyalty: number;
+    skill: number;
     floodingLevel: number;
     components: ShipComponent[];
     sailors: SailorRoster;

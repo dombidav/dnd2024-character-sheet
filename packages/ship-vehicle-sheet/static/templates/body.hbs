@@ -101,6 +101,19 @@
 
     {{#if isCrew}}
     <h2>Crew</h2>
+    <section class="ship-panel">
+        <div class="ship-heading"><h3>Crew quality</h3><strong>CQ {{baseQuality}}</strong></div>
+        {{#each crewRatings}}
+        <div class="ship-heading">
+            <strong>{{label}} {{displayValue}} · {{description}}</strong>
+            {{#if @root.canEditShip}}<button type="button" data-action="shipEdit" data-kind="{{key}}">Edit {{label}}</button>{{/if}}
+        </div>
+        <div class="ship-crew-rating" role="meter" aria-label="{{label}}" aria-valuemin="-10" aria-valuemax="10" aria-valuenow="{{value}}" aria-valuetext="{{displayValue}} · {{description}}">
+            <span style="left: {{position}}%"></span>
+        </div>
+        <div class="ship-rating-scale" aria-hidden="true"><span>−10</span><span>0</span><span>+10</span></div>
+        {{/each}}
+    </section>
     <p class="ship-inline-summary"><strong>{{crew.active}} active</strong> · {{crew.assigned}} assigned · {{crew.free}} free · {{crew.incapacitated}} incapacitated</p>
     {{#if crew.isOverAssigned}}<p class="ship-alert">Release assignments to bring the crew back within its active headcount.</p>{{/if}}
     <section class="ship-panel">

@@ -4,6 +4,13 @@ import { type SailorRoster, type ShipState } from './ship.types.js';
 export const SHIP_SUBTYPE = `${MODULE_ID}.ship`;
 export const MAX_BASE_CREW_QUALITY = 10;
 
+export function migrateCrewQuality(source: Record<string, unknown>): void {
+    if (typeof source.baseQuality !== 'number') return;
+    source.loyalty ??= source.baseQuality;
+    source.skill ??= source.baseQuality;
+    delete source.baseQuality;
+}
+
 export function migrateSailorRoster(source: Record<string, unknown>): void {
     if (!Array.isArray(source.sailors)) return;
     const roster: SailorRoster = { count: 0, incapacitated: 0 };
@@ -69,6 +76,7 @@ export function registerShipModel(): void {
 
         static override migrateData(source: Record<string, unknown>) {
             migrateSailorRoster(source);
+            migrateCrewQuality(source);
             return super.migrateData(source);
         }
 
@@ -102,7 +110,13 @@ export function registerShipModel(): void {
                 gp: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
                 pp: quantity(0, true, 0, Number.MAX_SAFE_INTEGER),
             }),
-            baseQuality: quantity(
+            loyalty: quantity(
+                0,
+                true,
+                -MAX_BASE_CREW_QUALITY,
+                MAX_BASE_CREW_QUALITY,
+            ),
+            skill: quantity(
                 0,
                 true,
                 -MAX_BASE_CREW_QUALITY,

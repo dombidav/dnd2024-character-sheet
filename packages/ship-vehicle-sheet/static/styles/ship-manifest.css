@@ -73,6 +73,38 @@
     box-shadow: 0 0 0 1px #222;
 }
 
+.ship-manifest .ship-crew-rating {
+    position: relative;
+    height: 0.9rem;
+    margin-inline: 0.35rem;
+    border: 1px solid var(--ship-edge);
+    border-radius: 0.35rem;
+    background: linear-gradient(
+        90deg,
+        var(--ship-load-flooding),
+        var(--ship-load-track) 50%,
+        var(--ship-load-rations)
+    );
+}
+
+.ship-manifest .ship-crew-rating > span {
+    position: absolute;
+    top: 50%;
+    width: 0.7rem;
+    height: 1.15rem;
+    transform: translate(-50%, -50%);
+    background: var(--ship-ink);
+    border: 1px solid var(--ship-panel);
+    border-radius: 0.2rem;
+}
+
+.ship-manifest .ship-rating-scale {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ship-quiet);
+    font-size: 0.8rem;
+}
+
 .ship-manifest .ship-load-legend {
     display: flex;
     flex-wrap: wrap;

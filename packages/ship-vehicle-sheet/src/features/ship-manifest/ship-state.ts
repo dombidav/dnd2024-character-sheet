@@ -13,6 +13,54 @@ export const CARGO_CATEGORIES = [
     'Loot',
     'Other',
 ];
+
+export function baseCrewQuality(
+    ship: Pick<ShipState, 'loyalty' | 'skill'>,
+): number {
+    return Math.floor((ship.loyalty + ship.skill) / 2);
+}
+
+const ratingThresholds = [10, 7, 5, 3, 0, -4, -7, -10];
+const loyaltyDescriptions = [
+    'Unwavering',
+    'Extremely loyal',
+    'Devoted',
+    'Reliable',
+    'Dutiful',
+    'Dissatisfied',
+    'Hostile',
+    'Ready to mutiny',
+];
+const skillDescriptions = [
+    'Elite',
+    'Veteran',
+    'Experienced',
+    'Practiced',
+    'Average',
+    'Inexperienced',
+    'Severely untrained',
+    'Incompetent',
+];
+
+export function crewQualityRatings(ship: Pick<ShipState, 'loyalty' | 'skill'>) {
+    return [
+        { key: 'loyalty', label: 'Loyalty', value: ship.loyalty },
+        { key: 'skill', label: 'Skill', value: ship.skill },
+    ].map((rating) => {
+        const value = rating.value;
+        const tier = ratingThresholds.findIndex(
+            (threshold) => value >= threshold,
+        );
+        const descriptions =
+            rating.key === 'loyalty' ? loyaltyDescriptions : skillDescriptions;
+        return {
+            ...rating,
+            description: descriptions[tier],
+            displayValue: value > 0 ? `+${value}` : String(value),
+            position: (value + 10) * 5,
+        };
+    });
+}
 const kilograms = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat(undefined, {

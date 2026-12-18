@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    baseCrewQuality,
+    crewQualityRatings,
     crewTotals,
     loadBreakdown,
     loadTotals,
@@ -11,7 +13,10 @@ import {
     validateLoad,
 } from '../../../src/features/ship-manifest/ship-state.ts';
 import { hasMatchingRevisions } from '../../../src/features/ship-manifest/ship-commit.ts';
-import { migrateSailorRoster } from '../../../src/features/ship-manifest/ship-model.ts';
+import {
+    migrateCrewQuality,
+    migrateSailorRoster,
+} from '../../../src/features/ship-manifest/ship-model.ts';
 import {
     type ShipReceipt,
     type ShipState,
@@ -26,7 +31,8 @@ function shipFixture(): ShipState {
         heightFt: 15,
         capacityKg: 4_000,
         treasury: { cp: 0, sp: 0, gp: 0, pp: 0 },
-        baseQuality: 3,
+        loyalty: 3,
+        skill: 3,
         floodingLevel: 0,
         components: [
             {
@@ -98,6 +104,43 @@ function shipFixture(): ShipState {
         recent: [],
     };
 }
+
+describe('crew ratings', () => {
+    it('rounds average CQ down, including negative values', () => {
+        expect(baseCrewQuality({ loyalty: 5, skill: 2 })).toBe(3);
+        expect(baseCrewQuality({ loyalty: -5, skill: 2 })).toBe(-2);
+        expect(baseCrewQuality({ loyalty: -10, skill: -10 })).toBe(-10);
+        expect(baseCrewQuality({ loyalty: 10, skill: 10 })).toBe(10);
+    });
+
+    it.each([
+        [-10, 'Ready to mutiny', 'Incompetent'],
+        [-7, 'Hostile', 'Severely untrained'],
+        [-4, 'Dissatisfied', 'Inexperienced'],
+        [-1, 'Dissatisfied', 'Inexperienced'],
+        [0, 'Dutiful', 'Average'],
+        [3, 'Reliable', 'Practiced'],
+        [5, 'Devoted', 'Experienced'],
+        [7, 'Extremely loyal', 'Veteran'],
+        [10, 'Unwavering', 'Elite'],
+    ] as const)('labels rating %i', (value, loyalty, skill) => {
+        const ratings = crewQualityRatings({ loyalty: value, skill: value });
+        expect(ratings.map((rating) => rating.description)).toEqual([
+            loyalty,
+            skill,
+        ]);
+    });
+
+    it('migrates existing CQ without overwriting existing ratings', () => {
+        const legacy = { baseQuality: -3 };
+        migrateCrewQuality(legacy);
+        expect(legacy).toEqual({ loyalty: -3, skill: -3 });
+        const mixed = { baseQuality: 4, loyalty: 8 };
+        migrateCrewQuality(mixed);
+        migrateCrewQuality(mixed);
+        expect(mixed).toEqual({ loyalty: 8, skill: 4 });
+    });
+});
 
 describe('ship manifest totals', () => {
     it('keeps incapacitated sailors aboard and counts passengers, mounted equipment and multiple roles once', () => {
