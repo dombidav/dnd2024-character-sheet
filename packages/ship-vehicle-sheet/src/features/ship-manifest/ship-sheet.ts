@@ -41,9 +41,10 @@ import {
     getRevertReceiptId,
     readReceipt,
     readReceipts,
-    readUndo,
+    readUndoHistory,
+    getUndoCorrections,
+    canUndoShipChange,
 } from './ship-commit.ts';
-import { getLogCorrections } from './ship-log-corrections.ts';
 import { revertLogEntry, reviewShipUndo } from './ship-undo.ts';
 import { renderShipChild, waitForShipDialog } from './ship-dialog.ts';
 import {
@@ -169,7 +170,6 @@ export function registerShipSheet(): void {
                 shipVoyage: ShipManifestSheet.#voyage,
                 shipCombat: ShipManifestSheet.#combat,
                 shipMaintenance: ShipManifestSheet.#maintenance,
-                shipUndo: ShipManifestSheet.#undo,
                 shipRevert: ShipManifestSheet.#revert,
                 shipClearLogs: ShipManifestSheet.#clearLogs,
             },
@@ -615,13 +615,24 @@ export function registerShipSheet(): void {
             const filter = this.#logFilter;
             const canManageLogs = common.isEditing && game.user.isGM;
             const receipts = readReceipts(this.actor);
-            const undo =
-                canEditShip && game.user.isGM ? readUndo(this.actor) : null;
-            const latest = undo && readReceipt(this.actor, undo.id);
-            const hasLatestCorrection =
-                undo &&
-                latest &&
-                (latest.corrections ?? getLogCorrections(undo)).length > 0;
+            const history =
+                canEditShip && game.user.isGM
+                    ? readUndoHistory(this.actor)
+                    : [];
+            const reversible = new Set(
+                history
+                    .filter(
+                        (entry) =>
+                            !readReceipt(
+                                this.actor,
+                                getRevertReceiptId(entry.id),
+                            ) &&
+                            (getUndoCorrections(entry).length > 0 ||
+                                (entry.undo &&
+                                    canUndoShipChange(this.actor, entry.undo))),
+                    )
+                    .map(({ id }) => id),
+            );
             const log = logPage(
                 receipts,
                 {
@@ -635,24 +646,12 @@ export function registerShipSheet(): void {
                 ...common,
                 isLog: true,
                 canManageLogs,
-                undo:
-                    latest &&
-                    !readReceipt(this.actor, getRevertReceiptId(latest.id)) &&
-                    !hasLatestCorrection,
                 logFilter: filter,
                 log: {
                     ...log,
                     rows: log.rows.map((row) => ({
                         ...row,
-                        canRevert:
-                            canManageLogs &&
-                            ((row.corrections?.length ?? 0) > 0 ||
-                                (row.id === latest?.id &&
-                                    hasLatestCorrection)) &&
-                            !readReceipt(
-                                this.actor,
-                                getRevertReceiptId(row.id),
-                            ),
+                        canRevert: canManageLogs && reversible.has(row.id),
                     })),
                 },
                 scopes: scopes.map((scope) => ({
@@ -919,10 +918,6 @@ export function registerShipSheet(): void {
                 );
         }
 
-        static #undo(this: ShipManifestSheet) {
-            return this.#save(() => reviewShipUndo(this.actor, this));
-        }
-
         static #revert(
             this: ShipManifestSheet,
             _event: PointerEvent,
@@ -930,7 +925,14 @@ export function registerShipSheet(): void {
         ) {
             const id = target.dataset.row;
             if (!id || !this.#isEditing || !game.user.isGM) return;
-            return this.#save(async () => revertLogEntry(this.actor, id));
+            return this.#save(async () => {
+                const entry = readUndoHistory(this.actor).find(
+                    (row) => row.id === id,
+                );
+                return entry && getUndoCorrections(entry).length
+                    ? revertLogEntry(this.actor, id)
+                    : reviewShipUndo(this.actor, this, id);
+            });
         }
 
         static #clearLogs(this: ShipManifestSheet) {

@@ -1,10 +1,12 @@
 import { MODULE_ID } from '../../module-id.ts';
+import { snapshotShip } from './ship-editor.ts';
+import { validateAssignments, validateLoad } from './ship-state.ts';
 import { getShipState } from './ship-model.ts';
 import {
     buildLogCorrectionUpdate,
     getLogCorrections,
 } from './ship-log-corrections.ts';
-import { type ShipUndo } from './ship-undo.types.js';
+import { type ShipUndo, type ShipUndoHistoryEntry } from './ship-undo.types.js';
 import {
     type ShipChange,
     type ShipReceipt,
@@ -63,11 +65,63 @@ export function hasMatchingRevisions(
     return scopes.every((scope) => before[scope] === after[scope]);
 }
 
-export function readUndo(actor: foundry.documents.Actor): ShipUndo | null {
-    const value = actor.getFlag(MODULE_ID, 'undo');
-    return Array.isArray(value) && value.length === 1
-        ? (value[0] as ShipUndo)
-        : null;
+function readStoredUndoHistory(
+    actor: foundry.documents.Actor,
+): ShipUndoHistoryEntry[] | null {
+    const value: unknown = actor.getFlag(MODULE_ID, 'undo');
+    if (
+        !value ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        !('entries' in value) ||
+        !value.entries ||
+        typeof value.entries !== 'object'
+    )
+        return null;
+    return Object.values(
+        value.entries as Record<string, ShipUndoHistoryEntry>,
+    ).sort((a, b) => b.at - a.at);
+}
+
+export function readUndoHistory(
+    actor: foundry.documents.Actor,
+): ShipUndoHistoryEntry[] {
+    const stored = readStoredUndoHistory(actor);
+    if (stored) return stored.slice(0, 10);
+    const value: unknown = actor.getFlag(MODULE_ID, 'undo');
+    const legacy =
+        Array.isArray(value) && value.length === 1
+            ? (value[0] as ShipUndo)
+            : null;
+    return readReceipts(actor)
+        .sort((a, b) => b.at - a.at)
+        .slice(0, 10)
+        .map((receipt) => ({
+            id: receipt.id,
+            at: receipt.at,
+            ...(legacy?.id === receipt.id
+                ? { undo: legacy }
+                : receipt.corrections?.length
+                  ? { corrections: receipt.corrections }
+                  : {}),
+        }));
+}
+
+export function readUndo(
+    actor: foundry.documents.Actor,
+    id?: string,
+): ShipUndo | null {
+    const entries = readUndoHistory(actor);
+    return (
+        (id ? entries.find((entry) => entry.id === id) : entries[0])?.undo ??
+        null
+    );
+}
+
+export function getUndoCorrections(entry: ShipUndoHistoryEntry) {
+    return entry.undo
+        ? getLogCorrections(entry.undo)
+        : (entry.corrections ?? []);
 }
 
 export function canUndoShipChange(
@@ -75,8 +129,10 @@ export function canUndoShipChange(
     undo: ShipUndo,
 ): boolean {
     const revisions = getShipState(actor).revisions;
-    for (const [scope, id] of Object.entries(undo.revisions)) {
-        if (scope !== 'note' && revisions[scope as ShipScope] !== id)
+    const watched =
+        undo.watched ?? (Object.keys(undo.revisions) as ShipScope[]);
+    for (const scope of watched) {
+        if (scope !== 'note' && revisions[scope] !== undo.revisions[scope])
             return false;
     }
     return undo.changes.every(({ key, after: value }) => {
@@ -108,7 +164,7 @@ export async function commitShipChange(
         );
     }
     if (change.undoOf) {
-        const undo = readUndo(actor);
+        const undo = readUndo(actor, change.undoOf);
         if (
             !undo ||
             undo.id !== change.undoOf ||
@@ -127,15 +183,63 @@ export async function commitShipChange(
         throw new Error('This log entry is no longer available to revert.');
     let update = change.update;
     if (change.revertOf && original) {
-        const latest = readUndo(actor);
-        const corrections =
-            original.corrections ??
-            (latest?.id === original.id ? getLogCorrections(latest) : []);
+        const entry = readUndoHistory(actor).find(
+            ({ id }) => id === original.id,
+        );
+        const corrections = entry ? getUndoCorrections(entry) : [];
         if (!corrections.length)
             throw new Error('This log entry has no reversible values.');
         update = buildLogCorrectionUpdate(corrections, (key) =>
             readShipValue(actor, key),
         );
+        if (corrections.some((correction) => 'rowBefore' in correction)) {
+            const next: ShipState = {
+                ...snapshotShip(actor),
+                ...Object.fromEntries(
+                    Object.entries(update).map(([key, value]) => [
+                        key.slice('system.'.length),
+                        value,
+                    ]),
+                ),
+            };
+            validateLoad(current, next);
+            if ('system.stations' in update) {
+                validateAssignments(current, next.stations);
+                if (
+                    current.combat?.isOpen ||
+                    next.officers.some(
+                        (officer) =>
+                            officer.stationId &&
+                            !next.stations.some(
+                                (station) => station.id === officer.stationId,
+                            ),
+                    )
+                )
+                    throw new Error(
+                        'Review current station assignments before reverting this entry.',
+                    );
+            }
+            if ('system.officers' in update) {
+                const actorIds = new Set<string>();
+                const stationIds = new Set<string>();
+                for (const officer of next.officers) {
+                    if (
+                        (officer.actorId && actorIds.has(officer.actorId)) ||
+                        (officer.stationId &&
+                            (stationIds.has(officer.stationId) ||
+                                !next.stations.some(
+                                    (station) =>
+                                        station.id === officer.stationId,
+                                )))
+                    )
+                        throw new Error(
+                            'Review current officer assignments before reverting this entry.',
+                        );
+                    if (officer.actorId) actorIds.add(officer.actorId);
+                    if (officer.stationId) stationIds.add(officer.stationId);
+                }
+            }
+        }
     }
     const receipt: ShipReceipt = {
         id,
@@ -168,19 +272,54 @@ export async function commitShipChange(
                 ...Object.fromEntries(scopes.map((scope) => [scope, id])),
             },
             relatedScopes: change.relatedScopes ?? [],
+            watched: change.watched,
             changes,
         };
     }
+    const stored = readStoredUndoHistory(actor);
+    const history = stored ?? readUndoHistory(actor);
+    const corrections = undo ? getLogCorrections(undo) : [];
+    const entry: ShipUndoHistoryEntry = {
+        id,
+        at: receipt.at,
+        ...(corrections.length
+            ? {
+                  corrections,
+                  watched: change.watched,
+                  relatedScopes: change.relatedScopes ?? [],
+              }
+            : undo
+              ? { undo }
+              : {}),
+    };
+    const historyUpdates: Record<string, unknown> = {};
+    if (stored) {
+        // Independent receipt keys preserve concurrent changes. Prune expired payloads
+        // on each write, including any overlapping writes that briefly exceeded ten.
+        historyUpdates[`flags.${MODULE_ID}.undo.entries.${id}`] = entry;
+        for (const old of history.slice(9))
+            historyUpdates[`flags.${MODULE_ID}.undo.entries.${old.id}`] =
+                new foundry.data.operators.ForcedDeletion();
+    } else {
+        // Migrate old per-receipt corrections once, eliminating the unbounded storage.
+        for (const old of readReceipts(actor)) {
+            if (old.corrections !== undefined)
+                historyUpdates[`flags.${MODULE_ID}.log.${old.id}.corrections`] =
+                    new foundry.data.operators.ForcedDeletion();
+        }
+        historyUpdates[`flags.${MODULE_ID}.undo`] =
+            new foundry.data.operators.ForcedReplacement({
+                entries: Object.fromEntries(
+                    [entry, ...history.slice(0, 9)].map((row) => [row.id, row]),
+                ),
+            });
+    }
     const updated = await actor.update({
         ...update,
+        ...historyUpdates,
         ...updatedRevisions,
         'system.recent': [receipt, ...current.recent.slice(0, 4)],
-        [`flags.${MODULE_ID}.log.${id}`]: undo
-            ? { ...receipt, corrections: getLogCorrections(undo) }
-            : receipt,
-        ...(change.scope === 'note' || change.revertOf
-            ? {}
-            : { [`flags.${MODULE_ID}.undo`]: undo ? [undo] : [] }),
+        [`flags.${MODULE_ID}.log.${id}`]: receipt,
     });
     if (!updated) throw new Error('Foundry did not save this change.');
 }

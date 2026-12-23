@@ -6,7 +6,7 @@ import { type ShipUndo } from '../../../src/features/ship-manifest/ship-undo.typ
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('allows undo after a note, and rejects it after an outside edit or changed revision', () => {
+it('allows undo after unrelated modifications and rejects stale affected values or revisions', () => {
     vi.stubGlobal('foundry', {
         utils: {
             getProperty: (
@@ -33,6 +33,7 @@ it('allows undo after a note, and rejects it after an outside edit or changed re
         summary: 'Shot',
         revisions,
         relatedScopes: ['cargo'],
+        watched: ['combat', 'cargo'],
         changes: [
             {
                 key: 'system.cargo',
@@ -55,5 +56,7 @@ it('allows undo after a note, and rejects it after an outside edit or changed re
     expect(canUndoShipChange(actor, undo)).toBe(false);
     system.cargo = [{ quantity: 2 }];
     system.revisions.crew = 'later';
+    expect(canUndoShipChange(actor, undo)).toBe(true);
+    system.revisions.cargo = 'later';
     expect(canUndoShipChange(actor, undo)).toBe(false);
 });

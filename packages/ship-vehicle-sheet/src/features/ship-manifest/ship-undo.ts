@@ -3,8 +3,9 @@ import {
     getRevertReceiptId,
     readReceipt,
     readUndo,
+    readUndoHistory,
+    getUndoCorrections,
 } from './ship-commit.ts';
-import { getLogCorrections } from './ship-log-corrections.ts';
 import { ask, field, text } from './ship-editor.ts';
 import { type ShipApplication, type ShipChange } from './ship.types.js';
 
@@ -15,17 +16,24 @@ export function revertLogEntry(
     const receipt = readReceipt(actor, id);
     if (!receipt || readReceipt(actor, getRevertReceiptId(id)))
         throw new Error('This log entry is no longer available to revert.');
-    const latest = readUndo(actor);
-    const corrections =
-        receipt.corrections ??
-        (latest?.id === id ? getLogCorrections(latest) : []);
+    const entry = readUndoHistory(actor).find((row) => row.id === id);
+    const corrections = entry ? getUndoCorrections(entry) : [];
+    if (!corrections.length)
+        throw new Error('This log entry has no reversible values.');
     const isAmmo =
         receipt.scope === 'combat' &&
         corrections.some(({ key }) => key === 'system.cargo');
     const scope = isAmmo ? 'cargo' : receipt.scope;
+    const relatedScopes = isAmmo
+        ? []
+        : (entry?.relatedScopes ?? entry?.undo?.relatedScopes ?? []);
     return {
         scope,
-        watched: [scope],
+        watched: isAmmo
+            ? [scope]
+            : (entry?.watched ??
+              entry?.undo?.watched ?? [scope, ...relatedScopes]),
+        relatedScopes,
         isGmOnly: true,
         revertOf: id,
         summary: `Reverted ${receipt.summary}`,
@@ -39,9 +47,10 @@ export function revertLogEntry(
 export async function reviewShipUndo(
     actor: foundry.documents.Actor,
     host: ShipApplication,
+    id?: string,
 ): Promise<ShipChange | null> {
     if (!game.user.isGM) return null;
-    const undo = readUndo(actor);
+    const undo = readUndo(actor, id);
     if (!undo || !canUndoShipChange(actor, undo))
         throw new Error('No current operation can be safely undone.');
     const show = (value: unknown) => {
@@ -66,9 +75,7 @@ export async function reviewShipUndo(
     if (!data) return null;
     return {
         scope: undo.scope,
-        watched: Object.keys(undo.revisions).filter(
-            (key) => key !== 'note',
-        ) as (keyof typeof undo.revisions)[],
+        watched: undo.watched ?? [undo.scope, ...undo.relatedScopes],
         relatedScopes: undo.relatedScopes,
         isGmOnly: true,
         undoOf: undo.id,

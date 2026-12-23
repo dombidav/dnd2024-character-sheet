@@ -26,6 +26,28 @@ function isRow(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isSavedRow(
+    value: unknown,
+): value is Record<string, ShipLogValue> & { id: string } {
+    return (
+        isRow(value) &&
+        typeof value.id === 'string' &&
+        Object.values(value).every(isValue)
+    );
+}
+
+function areRowsEqual(
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+): boolean {
+    return (
+        Object.keys(before).length === Object.keys(after).length &&
+        Object.keys(before).every(
+            (key) => Object.hasOwn(after, key) && before[key] === after[key],
+        )
+    );
+}
+
 export function getLogCorrections(undo: ShipUndo): ShipLogCorrection[] {
     const isShot =
         undo.scope === 'combat' && undo.relatedScopes.includes('cargo');
@@ -51,7 +73,46 @@ export function getLogCorrections(undo: ShipUndo): ShipLogCorrection[] {
             Array.isArray(before) &&
             Array.isArray(after)
         ) {
-            if (before.length !== after.length) return [];
+            if (before.length !== after.length) {
+                if (isShot) return [];
+                const oldRows = before.filter(isSavedRow);
+                const newRows = after.filter(isSavedRow);
+                if (
+                    oldRows.length !== before.length ||
+                    newRows.length !== after.length
+                )
+                    return [];
+                const oldById = new Map(oldRows.map((row) => [row.id, row]));
+                const newById = new Map(newRows.map((row) => [row.id, row]));
+                if (
+                    oldById.size !== oldRows.length ||
+                    newById.size !== newRows.length
+                )
+                    return [];
+                for (const [index, row] of oldRows.entries()) {
+                    const next = newById.get(row.id);
+                    if (!next)
+                        corrections.push({
+                            key,
+                            rowId: row.id,
+                            rowBefore: row,
+                            rowAfter: null,
+                            index,
+                        });
+                    else if (!areRowsEqual(row, next)) return [];
+                }
+                for (const [index, row] of newRows.entries()) {
+                    if (!oldById.has(row.id))
+                        corrections.push({
+                            key,
+                            rowId: row.id,
+                            rowBefore: null,
+                            rowAfter: row,
+                            index,
+                        });
+                }
+                continue;
+            }
             for (let index = 0; index < before.length; index += 1) {
                 const oldRow: unknown = before[index];
                 const newRow: unknown = after[index];
@@ -92,8 +153,8 @@ export function getLogCorrections(undo: ShipUndo): ShipLogCorrection[] {
         ) {
             if (before !== after) corrections.push({ key, before, after });
         } else {
-            // Structural and compound operations still have the existing
-            // latest-operation review where their complete state can be checked.
+            // Compound operations use the saved state review when individual
+            // corrections cannot safely represent the entire operation.
             return [];
         }
     }
@@ -101,7 +162,7 @@ export function getLogCorrections(undo: ShipUndo): ShipLogCorrection[] {
 }
 
 function opposite(
-    correction: ShipLogCorrection,
+    correction: Extract<ShipLogCorrection, { before: ShipLogValue }>,
     current: unknown,
 ): ShipLogValue {
     const { key, field, before, after } = correction;
@@ -137,6 +198,34 @@ export function buildLogCorrectionUpdate(
 ): Record<string, unknown> {
     const update: Record<string, unknown> = {};
     for (const correction of corrections) {
+        if ('rowBefore' in correction) {
+            const { key, rowId, rowBefore, rowAfter, index } = correction;
+            const rows = update[key] ?? read(key);
+            if (!Array.isArray(rows))
+                throw new Error('The original row is no longer available.');
+            const currentIndex = rows.findIndex(
+                (row: unknown) => isRow(row) && row.id === rowId,
+            );
+            const current: unknown = rows[currentIndex];
+            if (
+                rowAfter
+                    ? !isRow(current) || !areRowsEqual(rowAfter, current)
+                    : currentIndex !== -1
+            )
+                throw new Error(
+                    'The original row was changed again. Review the current values before reverting this entry.',
+                );
+            const updatedRows = rows.slice();
+            if (rowBefore)
+                updatedRows.splice(
+                    Math.min(index, updatedRows.length),
+                    0,
+                    rowBefore,
+                );
+            else updatedRows.splice(currentIndex, 1);
+            update[key] = updatedRows;
+            continue;
+        }
         const { key, rowId, field } = correction;
         if (rowId === undefined || field === undefined) {
             update[key] = opposite(correction, read(key));
