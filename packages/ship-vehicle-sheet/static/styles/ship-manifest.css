@@ -220,6 +220,7 @@
 .ship-manifest button.ship-portrait-button {
     display: grid;
     flex: none;
+    height: auto;
     padding: 0;
 }
 
