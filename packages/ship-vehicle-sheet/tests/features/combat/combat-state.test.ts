@@ -28,7 +28,7 @@ it('uses active sailor thresholds and prevents repeating a Ship Action', () => {
 it('allows two independent cannon shots with four assigned sailors and charges once', () => {
     const makeWeapon = (componentId: string): ShipWeapon => ({
         componentId,
-        stationId: 'battery',
+        stationId: 'old-station',
         kind: 'Cannon',
         crew: 2,
         ammoId: 'rounds',
@@ -43,7 +43,23 @@ it('allows two independent cannon shots with four assigned sailors and charges o
         sailors: { count: 6, incapacitated: 0 },
         stations: [{ id: 'battery', assigned: 4, required: 8 }],
         officers: [{ stationId: 'battery' }],
-        components: ['a', 'b', 'c'].map((id) => ({ id, hp: 20 })),
+        components: [
+            {
+                id: 'group-a',
+                armamentType: 'group',
+                stationId: 'battery',
+                hp: 20,
+            },
+            {
+                id: 'group-b',
+                armamentType: 'group',
+                stationId: 'battery',
+                hp: 20,
+            },
+            { id: 'a', armamentType: 'weapon', groupId: 'group-a', hp: 0 },
+            { id: 'b', armamentType: 'weapon', groupId: 'group-b', hp: 0 },
+            { id: 'c', armamentType: 'weapon', groupId: 'group-b', hp: 0 },
+        ],
     } as unknown as ShipState;
     const a = makeWeapon('a');
     const b = makeWeapon('b');
@@ -67,6 +83,10 @@ it('allows two independent cannon shots with four assigned sailors and charges o
     } as ShipState['combat'];
     expect(() => prepareWeaponFire(ship, makeWeapon('c'))).toThrow(
         'available sailors',
+    );
+    ship.components[1]!.hp = 0;
+    expect(() => prepareWeaponFire(ship, makeWeapon('c'))).toThrow(
+        'group is out of action',
     );
 });
 

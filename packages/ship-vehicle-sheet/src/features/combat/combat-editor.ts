@@ -23,7 +23,16 @@ export async function changeShipCombat(
     host: ShipApplication,
     action: string,
     id?: string,
+    isEditing = false,
 ): Promise<ShipChange | null> {
+    if (
+        (action === 'settings' ||
+            action === 'weapon' ||
+            action === 'ammo' ||
+            action.startsWith('group-')) &&
+        (!isEditing || !game.user.isGM)
+    )
+        return null;
     const ship = getShipState(actor);
     const combat = getCombat(ship);
     const change = (

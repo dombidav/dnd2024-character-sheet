@@ -6,11 +6,15 @@ import { type HandlebarsRenderOptions } from '@client/applications/api/handlebar
 import { type FilePickerConfiguration } from '@client/applications/apps/file-picker.mjs';
 import { MODULE_ID } from '../../module-id.ts';
 import { changeShipCombat } from '../combat/combat-editor.ts';
+import { getArmamentGroups } from '../combat/armament-state.ts';
+import { changeWeaponGroup } from '../combat/armament-groups.ts';
+import { attachArmamentDrag } from '../combat/armament-drag.ts';
 import {
     combatMovement,
     getCombat,
     isStationReady,
     shipActionLimit,
+    weaponDamage,
 } from '../combat/combat-state.ts';
 import { changeMaintenance } from '../maintenance/maintenance-editor.ts';
 import {
@@ -287,11 +291,20 @@ export function registerShipSheet(): void {
                     lengthFt: ship.lengthFt,
                     beamFt: ship.beamFt,
                     heightFt: ship.heightFt,
-                    components: ship.components.map((row) => ({
-                        ...row,
-                        canRemove: !['hull', 'sails', 'helm'].includes(row.id),
-                        hasMax: row.maxHp > 0,
-                    })),
+                    components: ship.components
+                        .filter((row) => row.armamentType !== 'weapon')
+                        .map((row) => ({
+                            ...row,
+                            canConfigure: row.armamentType !== 'group',
+                            canRemove:
+                                row.armamentType !== 'group' &&
+                                !['hull', 'sails', 'helm'].includes(row.id),
+                            canEditHp:
+                                canEditShip &&
+                                (row.armamentType !== 'group' ||
+                                    (this.#isEditing && game.user.isGM)),
+                            hasMax: row.maxHp > 0,
+                        })),
                     stations: stationContext(ship, summary.crew.isOverAssigned),
                     recent: ship.recent.map((event) => ({
                         ...event,
@@ -493,13 +506,23 @@ export function registerShipSheet(): void {
                 const actionsLeft = Math.max(0, limit - combat.used.length);
                 const movement = combatMovement(ship);
                 const isMoving = combat.isOpen && combat.used.includes('move');
-                const fired = new Set(
-                    combat.shots?.map(({ componentId }) => componentId),
+                const shotsByWeapon = new Map(
+                    combat.shots?.map((shot) => [shot.componentId, shot]),
+                );
+                const weaponsById = new Map(
+                    combat.weapons.map((weapon) => [
+                        weapon.componentId,
+                        weapon,
+                    ]),
+                );
+                const stationsById = new Map(
+                    ship.stations.map((station) => [station.id, station.name]),
                 );
                 return {
                     ...common,
                     isCombat: true,
                     isGm: canEditShip && game.user.isGM,
+                    canManageArmament: common.isEditing && game.user.isGM,
                     combat,
                     limit,
                     actionsLeft,
@@ -532,34 +555,54 @@ export function registerShipSheet(): void {
                                 })[action],
                         )
                         .join(' · '),
-                    armament: ship.components
-                        .filter(
-                            ({ id }) => !['hull', 'sails', 'helm'].includes(id),
-                        )
-                        .map((component) => {
-                            const weapon = combat.weapons.find(
-                                ({ componentId }) =>
-                                    componentId === component.id,
-                            );
-                            const hasFired =
-                                combat.isOpen && fired.has(component.id);
-                            return {
-                                ...component,
-                                weapon,
-                                hasFired,
-                                canFire:
-                                    !!weapon &&
-                                    combat.isOpen &&
-                                    !hasFired &&
-                                    component.hp > 0,
-                                sailorNeed: weapon?.crew ?? 2,
-                                station:
-                                    weapon &&
-                                    ship.stations.find(
-                                        ({ id }) => id === weapon.stationId,
-                                    )?.name,
-                            };
+                    armament: getArmamentGroups(ship.components).map(
+                        ({ group, weapons }) => ({
+                            ...group,
+                            station: stationsById.get(group.stationId ?? ''),
+                            isEmpty: weapons.length === 0,
+                            weapons: weapons.map((component) => {
+                                const weapon = weaponsById.get(component.id);
+                                const shot = shotsByWeapon.get(component.id);
+                                const hasFired = combat.isOpen && !!shot;
+                                return {
+                                    ...component,
+                                    weapon,
+                                    hasFired,
+                                    canFire:
+                                        !!weapon &&
+                                        combat.isOpen &&
+                                        !hasFired &&
+                                        group.hp > 0,
+                                    sailorNeed: weapon?.crew ?? 2,
+                                    attackFormula:
+                                        weapon &&
+                                        `(${weapon.attackFormula ?? '1d20'}) + (${weapon.attack})`,
+                                    damageFormula:
+                                        weapon &&
+                                        (weapon.damageFormula ||
+                                            weaponDamage(
+                                                {
+                                                    ...weapon,
+                                                    payload: 'Standard',
+                                                },
+                                                '',
+                                            )),
+                                    damageType:
+                                        weapon?.damageType ??
+                                        (weapon?.kind === 'Cannon'
+                                            ? 'Bludgeoning'
+                                            : 'Piercing'),
+                                    hasRolls:
+                                        shot?.attackTotal != null ||
+                                        shot?.damageTotal != null,
+                                    hasAttack: shot?.attackTotal != null,
+                                    hasDamage: shot?.damageTotal != null,
+                                    attackTotal: shot?.attackTotal,
+                                    damageTotal: shot?.damageTotal,
+                                };
+                            }),
                         }),
+                    ),
                     shots: combat.shots?.map((shot) => ({
                         ...shot,
                         canRollAttack:
@@ -706,12 +749,23 @@ export function registerShipSheet(): void {
             options: HandlebarsRenderOptions,
         ): void {
             super._attachPartListeners(id, element, options);
-            if (
-                id !== 'body' ||
-                this.#view !== 'overview' ||
-                !this.#canEditShip
-            )
-                return;
+            if (id !== 'body' || !this.#canEditShip) return;
+            if (this.#view === 'combat' && this.#isEditing && game.user.isGM) {
+                const panel =
+                    element.querySelector<HTMLElement>('.ship-armament');
+                if (panel)
+                    attachArmamentDrag(panel, (weaponId, groupId) => {
+                        if (!this.#isEditing || !game.user.isGM) return;
+                        void this.#save(async () =>
+                            changeWeaponGroup(
+                                getShipState(this.actor),
+                                weaponId,
+                                groupId,
+                            ),
+                        );
+                    });
+            }
+            if (this.#view !== 'overview') return;
             const panel = element.querySelector<HTMLElement>('.ship-condition');
             if (panel)
                 attachShipHpInput(panel, (input, component, value) =>
@@ -779,7 +833,13 @@ export function registerShipSheet(): void {
                 const row = ship.components.find(
                     (component) => component.id === id,
                 );
-                if (!row) return;
+                if (
+                    !row ||
+                    row.armamentType === 'weapon' ||
+                    (row.armamentType === 'group' &&
+                        (!this.#isEditing || !game.user.isGM))
+                )
+                    return;
                 const hp = resolveShipHp(value, row.hp, row.maxHp);
                 if (hp === row.hp) return;
                 try {
@@ -902,7 +962,13 @@ export function registerShipSheet(): void {
             const { kind, row } = target.dataset;
             if (kind)
                 return this.#save(() =>
-                    changeShipCombat(this.actor, this, kind, row),
+                    changeShipCombat(
+                        this.actor,
+                        this,
+                        kind,
+                        row,
+                        this.#isEditing,
+                    ),
                 );
         }
 

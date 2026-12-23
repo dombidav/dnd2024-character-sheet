@@ -471,6 +471,8 @@ export async function editShipRow(
         case 'components': {
             if (!isEditing) return null;
             const row = ship.components.find((item) => item.id === rowId);
+            if (row?.armamentType === 'weapon' || row?.armamentType === 'group')
+                return null;
             const hasMass = !['hull', 'sails', 'helm'].includes(id);
             scope = 'ship';
             title = 'Ship component';
@@ -497,6 +499,9 @@ export async function editShipRow(
                 ac: quantityAt(data, fields, 'ac'),
                 dt: quantityAt(data, fields, 'dt'),
                 kg: hasMass ? quantityAt(data, fields, 'kg') : (row?.kg ?? 0),
+                armamentType: '' as const,
+                groupId: '',
+                stationId: '',
             };
             result = { ...ship, components: applyRow(ship.components, next) };
             detail = changedFields(fields, data);
@@ -730,16 +735,32 @@ export async function removeShipRow(
 ): Promise<ShipChange | null> {
     const ship = snapshotShip(actor);
     const row = ship[section].find((item) => item.id === id);
+    const component =
+        section === 'components'
+            ? ship.components.find((item) => item.id === id)
+            : undefined;
     if (
         !row ||
         (section === 'components' && ['hull', 'sails', 'helm'].includes(id))
     )
         return null;
+    if (component?.armamentType === 'group') return null;
+    const isWeapon = component?.armamentType === 'weapon';
+    if (isWeapon && !game.user.isGM) return null;
     if (
         section === 'stations' &&
         ship.officers.some((officer) => officer.stationId === id)
     )
         throw new Error('Unassign the officer before removing this station.');
+    if (
+        section === 'stations' &&
+        ship.components.some(
+            (item) => item.armamentType === 'group' && item.stationId === id,
+        )
+    )
+        throw new Error(
+            'Unassign weapon groups before removing their station.',
+        );
     const scope =
         section === 'components'
             ? 'ship'
@@ -762,10 +783,26 @@ export async function removeShipRow(
         .join(' · ');
     return {
         scope,
-        watched: loadScopes,
+        watched: isWeapon ? [...loadScopes, 'combat'] : loadScopes,
+        isGmOnly: isWeapon,
+        ...(isWeapon && ship.combat
+            ? { relatedScopes: ['combat'] as const }
+            : {}),
         summary: `Removed ${row.name}`,
         detail,
-        update: { [`system.${section}`]: rows },
+        update: {
+            [`system.${section}`]: rows,
+            ...(isWeapon && ship.combat
+                ? {
+                      'system.combat': {
+                          ...ship.combat,
+                          weapons: ship.combat.weapons.filter(
+                              (weapon) => weapon.componentId !== id,
+                          ),
+                      },
+                  }
+                : {}),
+        },
     };
 }
 

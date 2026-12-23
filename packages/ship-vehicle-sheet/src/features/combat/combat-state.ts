@@ -1,5 +1,6 @@
 import { crewTotals, loadTotals } from '../ship-manifest/ship-state.ts';
 import { type ShipState } from '../ship-manifest/ship.types.js';
+import { getWeaponGroup } from './armament-state.ts';
 import {
     type ShipAction,
     type ShipCombat,
@@ -58,15 +59,15 @@ export function prepareWeaponFire(
 ): ShipCombat {
     const combat = getCombat(ship);
     if (!combat.isOpen) throw new Error('Start a ship turn first.');
-    if (!ship.components.find(({ id }) => id === weapon.componentId)?.hp)
-        throw new Error('This weapon is out of action.');
+    const group = getWeaponGroup(ship, weapon.componentId);
+    if (!group?.hp) throw new Error('This weapon group is out of action.');
     if (
         combat.shots?.some(
             ({ componentId }) => componentId === weapon.componentId,
         )
     )
         throw new Error('This weapon already fired this turn.');
-    const station = ship.stations.find(({ id }) => id === weapon.stationId);
+    const station = ship.stations.find(({ id }) => id === group.stationId);
     if (
         !station ||
         !ship.officers.some(({ stationId }) => stationId === station.id)

@@ -1,4 +1,5 @@
 import { MODULE_ID } from '../../module-id.ts';
+import { migrateArmamentGroups } from '../combat/armament-state.ts';
 import { type SailorRoster, type ShipState } from './ship.types.js';
 
 export const SHIP_SUBTYPE = `${MODULE_ID}.ship`;
@@ -77,6 +78,7 @@ export function registerShipModel(): void {
         static override migrateData(source: Record<string, unknown>) {
             migrateSailorRoster(source);
             migrateCrewQuality(source);
+            migrateArmamentGroups(source);
             return super.migrateData(source);
         }
 
@@ -132,6 +134,9 @@ export function registerShipModel(): void {
                     ac: quantity(0, true),
                     dt: quantity(0, true),
                     kg: quantity(),
+                    armamentType: text(),
+                    groupId: text(),
+                    stationId: text(),
                 }),
                 {
                     initial: [
@@ -143,6 +148,9 @@ export function registerShipModel(): void {
                             ac: 0,
                             dt: 0,
                             kg: 0,
+                            armamentType: '',
+                            groupId: '',
+                            stationId: '',
                         },
                         {
                             id: 'sails',
@@ -152,6 +160,9 @@ export function registerShipModel(): void {
                             ac: 0,
                             dt: 0,
                             kg: 0,
+                            armamentType: '',
+                            groupId: '',
+                            stationId: '',
                         },
                         {
                             id: 'helm',
@@ -161,6 +172,9 @@ export function registerShipModel(): void {
                             ac: 0,
                             dt: 0,
                             kg: 0,
+                            armamentType: '',
+                            groupId: '',
+                            stationId: '',
                         },
                     ],
                 },

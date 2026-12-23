@@ -228,6 +228,22 @@
     border: 0;
 }
 
+.ship-manifest .ship-weapon-group {
+    padding: 0.6rem;
+    border: 1px solid var(--ship-edge);
+    border-radius: 0.32rem;
+}
+
+.ship-manifest .ship-weapon-group h4 {
+    margin: 0;
+    color: var(--ship-ink);
+    font-weight: 700;
+}
+
+.ship-manifest .ship-weapon-group [draggable='true'] {
+    cursor: grab;
+}
+
 .ship-manifest input.ship-hp {
     width: 7ch;
     padding-inline: 0.3rem;

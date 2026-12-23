@@ -10,7 +10,8 @@ export type WeaponPayload =
 
 export interface ShipWeapon {
     componentId: string;
-    stationId: string;
+    /** Legacy station assignment used only when migrating weapons into groups. */
+    stationId?: string;
     ammoId: string;
     kind: WeaponKind;
     position: string;

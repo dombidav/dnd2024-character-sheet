@@ -19,10 +19,11 @@ import {
     weaponDamage,
     weaponProfiles,
 } from './combat-state.ts';
+import { getWeaponGroup } from './armament-state.ts';
+import { editWeaponGroup } from './armament-groups.ts';
 import {
     type ShipCombat,
     type ShipWeapon,
-    type WeaponKind,
     type WeaponShot,
 } from './combat.types.js';
 
@@ -35,20 +36,12 @@ const payloads = [
 ] as const;
 const presets = {
     Cannon: {
-        name: 'Light Cannon',
-        hp: 75,
-        ac: 19,
-        kg: 1000,
         damage: '4d10',
         type: 'Bludgeoning',
         normal: 300,
         long: 1200,
     },
     Ballista: {
-        name: 'Light Ballista',
-        hp: 50,
-        ac: 15,
-        kg: 200,
         damage: '2d10',
         type: 'Piercing',
         normal: 120,
@@ -101,40 +94,27 @@ function change(
 async function configureWeapon(
     ship: ShipState,
     host: ShipApplication,
-    kind: WeaponKind,
-    id?: string,
+    id: string,
 ) {
     const combat = getCombat(ship);
-    const component = id
-        ? ship.components.find((row) => row.id === id)
-        : undefined;
-    if (id && (!component || ['hull', 'sails', 'helm'].includes(id)))
-        return null;
+    const component = ship.components.find(
+        (row) => row.id === id && row.armamentType === 'weapon',
+    );
+    if (!component) return null;
     const weapon = combat.weapons.find(({ componentId }) => componentId === id);
-    const preset = presets[weapon?.kind ?? kind];
+    const preset = presets[weapon?.kind ?? 'Cannon'];
     const fields = [
-        field('name', 'Weapon name', component?.name ?? preset.name, {
+        field('name', 'Weapon name', component.name, {
             isRequired: true,
         }),
         select(
             'kind',
             'Weapon type',
-            weapon?.kind ?? kind,
+            weapon?.kind ?? 'Cannon',
             ['Cannon', 'Ballista'].map((value) => ({ value, label: value })),
             true,
         ),
-        integer('hp', 'Current HP', component?.hp ?? preset.hp),
-        integer('maxHp', 'Maximum HP', component?.maxHp ?? preset.hp),
-        integer('ac', 'Armor Class', component?.ac ?? preset.ac),
-        integer('dt', 'Damage threshold', component?.dt ?? 0),
-        decimal('kg', 'Mounted mass (kg)', component?.kg ?? preset.kg),
-        select('station', 'Crew station', weapon?.stationId ?? '', [
-            { value: '', label: 'Unassigned' },
-            ...ship.stations.map(({ id, name }) => ({
-                value: id,
-                label: name,
-            })),
-        ]),
+        decimal('kg', 'Mounted mass (kg)', component.kg),
         integer('crew', 'Sailors per weapon', weapon?.crew ?? 2, 1),
         field('position', 'Deck / position', weapon?.position ?? ''),
         field('arc', 'Firing arc', weapon?.arc ?? ''),
@@ -159,33 +139,20 @@ async function configureWeapon(
         ),
         integer('long', 'Long range (ft)', weapon?.longRange ?? preset.long),
     ];
-    const data = await ask(
-        host,
-        component
-            ? `Armament · ${component.name}`
-            : `Add ${preset.name.toLowerCase()}`,
-        fields,
-    );
+    const data = await ask(host, `Armament · ${component.name}`, fields);
     if (!data) return null;
     const get = (key: string) => quantityAt(data, fields, key);
     if (get('normal') > get('long'))
         throw new Error('Normal range must not exceed long range.');
-    if (get('hp') > get('maxHp'))
-        throw new Error('Current HP must not exceed maximum HP.');
     const nextComponent = {
-        id: id ?? foundry.utils.randomID(),
+        ...component,
         name: text(data, 'name', true),
-        hp: get('hp'),
-        maxHp: get('maxHp'),
-        ac: get('ac'),
-        dt: get('dt'),
         kg: get('kg'),
     };
     const nextKind = text(data, 'kind') === 'Ballista' ? 'Ballista' : 'Cannon';
     const next: ShipWeapon = {
         componentId: nextComponent.id,
         kind: nextKind,
-        stationId: text(data, 'station'),
         ammoId: weapon?.kind === nextKind ? weapon.ammoId : '',
         payload: weapon?.kind === nextKind ? weapon.payload : undefined,
         ammunition: weapon?.kind === nextKind ? weapon.ammunition : undefined,
@@ -199,11 +166,9 @@ async function configureWeapon(
         normalRange: get('normal'),
         longRange: get('long'),
     };
-    const components = component
-        ? ship.components.map((row) =>
-              row === component ? nextComponent : row,
-          )
-        : [...ship.components, nextComponent];
+    const components = ship.components.map((row) =>
+        row === component ? nextComponent : row,
+    );
     const detail = await confirmLoadChange(
         host,
         ship,
@@ -219,7 +184,7 @@ async function configureWeapon(
                 next,
             ],
         },
-        component ? 'Configured weapon' : 'Added weapon',
+        'Configured weapon',
         detail,
         true,
     );
@@ -237,18 +202,11 @@ export async function changeArmament(
     id?: string,
 ): Promise<ShipChange | null> {
     const combat = getCombat(ship);
-    if (
-        action === 'add-cannon' ||
-        action === 'add-ballista' ||
-        action === 'weapon'
-    ) {
-        if (!game.user.isGM || (action === 'weapon' && !id)) return null;
-        return configureWeapon(
-            ship,
-            host,
-            action === 'add-ballista' ? 'Ballista' : 'Cannon',
-            id,
-        );
+    if (action.startsWith('group-'))
+        return editWeaponGroup(ship, host, action, id);
+    if (action === 'weapon') {
+        if (!game.user.isGM || !id) return null;
+        return configureWeapon(ship, host, id);
     }
     if (action === 'attack' || action.startsWith('damage-')) {
         const shot = combat.shots?.find((row) => row.id === id);
@@ -293,7 +251,9 @@ export async function changeArmament(
         };
     }
     const weapon = combat.weapons.find((row) => row.componentId === id);
-    const component = ship.components.find((row) => row.id === id);
+    const component = ship.components.find(
+        (row) => row.id === id && row.armamentType === 'weapon',
+    );
     if (!weapon || !component) return null;
     if (action === 'ammo' && game.user.isGM) {
         const types = payloads.filter(
@@ -368,6 +328,8 @@ export async function changeArmament(
     }
     if (action !== 'fire') return null;
     const next = prepareWeaponFire(ship, weapon);
+    const stationId = getWeaponGroup(ship, weapon.componentId)?.stationId;
+    if (!stationId) throw new Error('Assign a station to the weapon group.');
     const profiles = weaponProfiles(weapon);
     const choices = ship.cargo.filter(
         (row) =>
@@ -408,7 +370,7 @@ export async function changeArmament(
     const shot: WeaponShot = {
         id: foundry.utils.randomID(),
         componentId: component.id,
-        stationId: weapon.stationId,
+        stationId,
         kind: weapon.kind,
         crew: weapon.crew ?? 2,
         name: component.name,

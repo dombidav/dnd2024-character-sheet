@@ -342,10 +342,12 @@ export async function changeVoyage(
                 kind: 'select',
                 choices: [
                     { value: '', label: 'No component' },
-                    ...ship.components.map((row) => ({
-                        value: row.id,
-                        label: row.name,
-                    })),
+                    ...ship.components
+                        .filter((row) => row.armamentType !== 'weapon')
+                        .map((row) => ({
+                            value: row.id,
+                            label: row.name,
+                        })),
                 ],
             }),
             integer('hpChange', 'Component HP change', 0, -1_000_000_000),
@@ -375,7 +377,9 @@ export async function changeVoyage(
         const delay = quantityAt(data, fields, 'delay');
         const consequence = text(data, 'consequence');
         const component = ship.components.find(
-            (row) => row.id === text(data, 'component'),
+            (row) =>
+                row.armamentType !== 'weapon' &&
+                row.id === text(data, 'component'),
         );
         const cargoRow = ship.cargo.find(
             (row) => row.id === text(data, 'cargo'),

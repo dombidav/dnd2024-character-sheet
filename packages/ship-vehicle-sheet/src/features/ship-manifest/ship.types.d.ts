@@ -33,6 +33,9 @@ export interface ShipComponent {
     ac: number;
     dt: number;
     kg: number;
+    armamentType?: '' | 'weapon' | 'group';
+    groupId?: string;
+    stationId?: string;
 }
 
 export interface SailorRoster {

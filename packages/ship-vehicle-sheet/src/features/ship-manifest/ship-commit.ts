@@ -1,4 +1,5 @@
 import { MODULE_ID } from '../../module-id.ts';
+import { validateArmamentGroups } from '../combat/armament-state.ts';
 import { snapshotShip } from './ship-editor.ts';
 import { validateAssignments, validateLoad } from './ship-state.ts';
 import { getShipState } from './ship-model.ts';
@@ -9,9 +10,11 @@ import {
 import { type ShipUndo, type ShipUndoHistoryEntry } from './ship-undo.types.js';
 import {
     type ShipChange,
+    type ShipComponent,
     type ShipReceipt,
     type ShipScope,
     type ShipState,
+    type ShipStation,
 } from './ship.types.js';
 
 export function readReceipts(actor: foundry.documents.Actor): ShipReceipt[] {
@@ -240,6 +243,19 @@ export async function commitShipChange(
                 }
             }
         }
+    }
+    if (
+        originalId &&
+        ('system.components' in update || 'system.stations' in update)
+    ) {
+        // A historical correction may otherwise remove a group or station which
+        // has acquired weapons since the original operation.
+        validateArmamentGroups(
+            (update['system.components'] as ShipComponent[] | undefined) ??
+                current.components,
+            (update['system.stations'] as ShipStation[] | undefined) ??
+                current.stations,
+        );
     }
     const receipt: ShipReceipt = {
         id,

@@ -385,7 +385,9 @@ export async function changeMaintenance(
             '',
         );
     if (action === 'repair') {
-        const damaged = ship.components.filter((row) => row.hp < row.maxHp);
+        const damaged = ship.components.filter(
+            (row) => row.armamentType !== 'weapon' && row.hp < row.maxHp,
+        );
         if (!damaged.length) throw new Error('No components need repairs.');
         const fields = [
             field('place', 'Repair location', 'Sea', {
