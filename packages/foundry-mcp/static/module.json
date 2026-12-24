@@ -2,7 +2,7 @@
     "id": "foundry-mcp",
     "title": "Foundry MCP Bridge",
     "description": "Explicitly pairs the GM client with a local MCP bridge.",
-    "version": "0.0.2",
+    "version": "0.0.5",
     "compatibility": {
         "minimum": "14.369",
         "maximum": "14"

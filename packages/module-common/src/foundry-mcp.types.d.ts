@@ -10,4 +10,18 @@ export interface PairRequest {
     version: 1;
     code: string;
     status: FoundryStatus;
+    rememberFor?: string;
+}
+
+export interface GrantRequest {
+    type: 'resume' | 'revoke';
+    version: 1;
+    token: string;
+    userId: string;
+    status: FoundryStatus;
+}
+
+export interface PairingGrant {
+    token: string;
+    expiresAt: number;
 }

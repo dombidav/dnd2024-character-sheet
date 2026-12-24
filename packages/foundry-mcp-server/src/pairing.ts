@@ -1,14 +1,12 @@
-import { parsePairRequest, type FoundryStatus } from '@template/module-common';
+import { type PairRequest } from '@template/module-common';
 
 import { type PairingState } from './pairing.types.js';
 
 /** Validate a pairing message against the currently active one-time code. */
-export function readPairedStatus(
-    text: string,
+export function isValidPairingCode(
+    request: PairRequest,
     state: PairingState,
     now: number,
-): FoundryStatus | undefined {
-    if (now >= state.expiresAt) return undefined;
-    const request = parsePairRequest(text);
-    return request?.code === state.code ? request.status : undefined;
+): boolean {
+    return now < state.expiresAt && request.code === state.code;
 }

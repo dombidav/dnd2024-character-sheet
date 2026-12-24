@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readPairedStatus } from '../src/pairing.ts';
+import { isValidPairingCode } from '../src/pairing.ts';
+import { type PairRequest } from '@template/module-common';
 
 const status = {
     worldId: 'world',
@@ -9,18 +10,17 @@ const status = {
 };
 const code = 'a'.repeat(32);
 const state = { code, expiresAt: 5000 };
-const message = JSON.stringify({ type: 'pair', version: 1, code, status });
+const message: PairRequest = { type: 'pair', version: 1, code, status };
 
 describe('pairing validation', () => {
     it('accepts a valid status before expiry', () => {
-        expect(readPairedStatus(message, state, 4999)).toEqual(status);
+        expect(isValidPairingCode(message, state, 4999)).toBe(true);
     });
 
-    it('rejects invalid codes, malformed messages, and expired codes', () => {
-        expect(readPairedStatus(message, state, 5000)).toBeUndefined();
+    it('rejects invalid and expired codes', () => {
+        expect(isValidPairingCode(message, state, 5000)).toBe(false);
         expect(
-            readPairedStatus(message.replace(code, 'b'.repeat(32)), state, 0),
-        ).toBeUndefined();
-        expect(readPairedStatus('{', state, 0)).toBeUndefined();
+            isValidPairingCode({ ...message, code: 'b'.repeat(32) }, state, 0),
+        ).toBe(false);
     });
 });
