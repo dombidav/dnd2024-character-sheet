@@ -25,18 +25,22 @@ import {
     getAllowedOrigins,
     isAllowedUpgrade,
 } from './bridge-security.ts';
-import { getTlsOptions } from './tls.ts';
+import { getSqyreEnvironment, getTlsOptions } from './tls.ts';
 import { createHttpHandler } from './http-mcp.ts';
 import { isValidPairingCode } from './pairing.ts';
 import { GrantStore } from './grants.ts';
 import { type PairingState } from './pairing.types.js';
+import { BridgeBroker } from './bridge-broker.ts';
 
-const maxMessageBytes = 8192;
+const maxMessageBytes = 512 * 1024;
 const pairingLifetimeMs = 5 * 60 * 1000;
 const preAuthTimeoutMs = 10_000;
-const allowedOrigins = getAllowedOrigins(process.env.FOUNDRY_MCP_ORIGIN);
-const tlsOptions = getTlsOptions(process.env);
-const tokenPath = process.env.FOUNDRY_MCP_HTTP_TOKEN_FILE;
+const env = process.argv.includes('--sqyre')
+    ? getSqyreEnvironment(process.env)
+    : process.env;
+const allowedOrigins = getAllowedOrigins(env.FOUNDRY_MCP_ORIGIN);
+const tlsOptions = getTlsOptions(env);
+const tokenPath = env.FOUNDRY_MCP_HTTP_TOKEN_FILE;
 if (tokenPath && !tlsOptions) throw new Error('HTTP MCP requires TLS.');
 const shouldShowPairingCode = process.argv.includes('--show-code');
 const directory = tokenPath
@@ -44,6 +48,7 @@ const directory = tokenPath
     : join(homedir(), '.foundry-mcp');
 const diagnostics = new DiagnosticStore(join(directory, 'diagnostics'));
 const grants = new GrantStore(directory);
+const broker = new BridgeBroker(join(directory, 'operations.jsonl'));
 
 let cachedStatus: FoundryStatus | undefined;
 let actorTypes: string[] | undefined;
@@ -105,6 +110,7 @@ const httpServer = tlsOptions
                     () => cachedStatus,
                     diagnostics,
                     () => actorTypes,
+                    broker,
                 )
               : rejectHttp,
       )
@@ -128,6 +134,7 @@ httpServer.on('upgrade', (request, socket, head) => {
     }
     websocketServer.handleUpgrade(request, socket, head, (websocket) => {
         activeSocket = websocket;
+        broker.attach(websocket);
         let hasPaired = false;
         const authTimer = setTimeout(
             () => websocket.terminate(),
@@ -137,6 +144,7 @@ httpServer.on('upgrade', (request, socket, head) => {
         websocket.once('close', () => {
             clearTimeout(authTimer);
             activeSocket = undefined;
+            broker.detach(websocket);
             cachedStatus = undefined;
             actorTypes = undefined;
             diagnostics.finish();
@@ -148,6 +156,10 @@ httpServer.on('upgrade', (request, socket, head) => {
                 return;
             }
             const text = data.toString();
+            if (!hasPaired && Buffer.byteLength(text) > 8192) {
+                websocket.terminate();
+                return;
+            }
             if (hasPaired && cachedStatus) {
                 if (text === '{"type":"disconnect","version":1}') {
                     try {
@@ -164,6 +176,11 @@ httpServer.on('upgrade', (request, socket, head) => {
                     diagnostics.start(cachedStatus);
                     return;
                 }
+                if (Buffer.byteLength(text) > 8192) {
+                    if (!broker.isBridgeFrame(text)) websocket.terminate();
+                    return;
+                }
+                if (broker.isBridgeFrame(text)) return;
                 if (!diagnostics.active && !actorTypes) {
                     actorTypes = parseActorTypes(text);
                     if (actorTypes) return;
@@ -203,6 +220,7 @@ const mcpServer = tokenPath
           () => cachedStatus,
           diagnostics,
           () => actorTypes,
+          broker,
       );
 
 async function shutdown(): Promise<void> {
@@ -212,11 +230,13 @@ async function shutdown(): Promise<void> {
     cachedStatus = undefined;
     actorTypes = undefined;
     pairingState = undefined;
+    broker.close();
     activeSocket?.terminate();
     websocketServer.close();
     httpServer.close();
     await mcpServer?.close();
     await diagnostics.flush();
+    await broker.flush();
 }
 
 process.once('SIGINT', () => void shutdown());
@@ -224,8 +244,25 @@ process.once('SIGTERM', () => void shutdown());
 process.stdin.once('end', () => void shutdown());
 process.stdin.once('close', () => void shutdown());
 
-httpServer.listen(Number(endpoint.port), endpoint.hostname);
-await once(httpServer, 'listening');
+try {
+    httpServer.listen(Number(endpoint.port), endpoint.hostname);
+    await once(httpServer, 'listening');
+} catch (error) {
+    if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EADDRINUSE'
+    ))
+        throw error;
+    throw new Error(
+        `The Foundry MCP port ${endpoint.host} is already in use. Stop the existing server before starting another.`,
+        { cause: error },
+    );
+}
+if (tokenPath && shouldShowPairingCode)
+    process.stderr.write(
+        `Foundry MCP HTTPS listening at https://${endpoint.host}/mcp. Press Ctrl+C to stop.\n`,
+    );
 rotatePairingCode();
 if (mcpServer) await mcpServer.connect(new StdioServerTransport());
 else process.stdin.resume();

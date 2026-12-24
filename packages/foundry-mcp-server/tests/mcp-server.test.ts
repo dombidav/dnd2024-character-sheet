@@ -4,12 +4,48 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type WebSocket } from 'ws';
 import {
     type FoundryStatus,
     type DiagnosticEvent,
+    bridgeTools,
+    writeTools,
 } from '@template/module-common';
 import { DiagnosticStore } from '../src/diagnostics.ts';
 import { createFoundryMcpServer } from '../src/mcp-server.ts';
+import { BridgeBroker } from '../src/bridge-broker.ts';
+
+function mockSocket() {
+    const sent: string[] = [];
+    return {
+        sent,
+        socket: {
+            readyState: 1,
+            send: (text: string, callback?: (error?: Error) => void) => {
+                sent.push(text);
+                callback?.();
+            },
+        } as unknown as WebSocket,
+    };
+}
+
+async function waitForRequest(sent: string[], index: number) {
+    for (let attempt = 0; attempt < 20 && sent.length <= index; attempt++)
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    if (!sent[index]) throw new Error('Expected a browser bridge request.');
+    return JSON.parse(sent[index]);
+}
+
+function readToolResult(response: unknown) {
+    if (!response || typeof response !== 'object' || !('content' in response))
+        throw new Error('Expected tool content.');
+    const content: unknown = response.content;
+    if (!Array.isArray(content) || content[0]?.type !== 'text')
+        throw new Error('Expected text tool result.');
+    if (!('text' in content[0]) || typeof content[0].text !== 'string')
+        throw new Error('Expected text tool result.');
+    return JSON.parse(content[0].text);
+}
 
 describe('Foundry MCP status tool', () => {
     let directory: string;
@@ -184,6 +220,167 @@ describe('Foundry MCP status tool', () => {
         } finally {
             await client.close();
             await server.close();
+        }
+    });
+
+    it('exposes strict bridge tools and routes read, preview, and commit calls across MCP instances', async () => {
+        const broker = new BridgeBroker();
+        const { socket, sent } = mockSocket();
+        broker.attach(socket);
+        broker.isBridgeFrame('{"type":"bridge-ready","version":1}');
+        const firstServer = createFoundryMcpServer(
+            () => undefined,
+            store,
+            () => undefined,
+            broker,
+        );
+        const secondServer = createFoundryMcpServer(
+            () => undefined,
+            store,
+            () => undefined,
+            broker,
+        );
+        const firstClient = new Client({
+            name: 'first-http-client',
+            version: '1.0.0',
+        });
+        const secondClient = new Client({
+            name: 'second-http-client',
+            version: '1.0.0',
+        });
+        const [firstClientTransport, firstServerTransport] =
+            InMemoryTransport.createLinkedPair();
+        const [secondClientTransport, secondServerTransport] =
+            InMemoryTransport.createLinkedPair();
+        await Promise.all([
+            firstServer.connect(firstServerTransport),
+            firstClient.connect(firstClientTransport),
+            secondServer.connect(secondServerTransport),
+            secondClient.connect(secondClientTransport),
+        ]);
+        try {
+            const listed = await firstClient.listTools();
+            const tools = new Map(
+                listed.tools.map((tool) => [tool.name, tool]),
+            );
+            for (const name of bridgeTools) expect(tools.has(name)).toBe(true);
+            for (const name of bridgeTools) {
+                expect(tools.get(name)?.annotations?.readOnlyHint).toBe(
+                    !writeTools.includes(name),
+                );
+            }
+            expect(
+                tools.get('delete_document')?.annotations?.destructiveHint,
+            ).toBe(true);
+
+            const unknownArgument = await firstClient.callTool({
+                name: 'get_document_types',
+                arguments: { documentName: 'Actor', extra: true },
+            });
+            expect(unknownArgument.isError).toBe(true);
+            expect(sent).toHaveLength(0);
+            const invalidDocument = await firstClient.callTool({
+                name: 'get_document_types',
+                arguments: { documentName: 'NotADocument' },
+            });
+            expect(invalidDocument.isError).toBe(true);
+            expect(sent).toHaveLength(0);
+
+            const readPromise = secondClient.callTool({
+                name: 'get_document_types',
+                arguments: { documentName: 'Actor' },
+            });
+            const readRequest = await waitForRequest(sent, 0);
+            expect(readRequest.tool).toBe('get_document_types');
+            broker.isBridgeFrame(
+                JSON.stringify({
+                    type: 'response',
+                    id: readRequest.id,
+                    isOk: true,
+                    result: ['character'],
+                }),
+            );
+            expect(readToolResult(await readPromise)).toEqual(['character']);
+
+            const previewPromise = firstClient.callTool({
+                name: 'create_document',
+                arguments: { documentName: 'Actor', data: { name: 'Example' } },
+            });
+            const previewRequest = await waitForRequest(sent, 1);
+            expect(previewRequest.tool).toBe('create_document');
+            const changeId = 'c'.repeat(32);
+            broker.isBridgeFrame(
+                JSON.stringify({
+                    type: 'response',
+                    id: previewRequest.id,
+                    isOk: true,
+                    result: { changeId, preview: { documentName: 'Actor' } },
+                }),
+            );
+            expect(readToolResult(await previewPromise)).toMatchObject({
+                changeId,
+                preview: { documentName: 'Actor' },
+            });
+
+            const commitPromise = secondClient.callTool({
+                name: 'commit_change',
+                arguments: { changeId },
+            });
+            const commitRequest = await waitForRequest(sent, 2);
+            expect(commitRequest.tool).toBe('commit_change');
+            broker.isBridgeFrame(
+                JSON.stringify({
+                    type: 'response',
+                    id: commitRequest.id,
+                    isOk: true,
+                    result: { committed: true, documentUuid: 'Actor.example' },
+                }),
+            );
+            expect(readToolResult(await commitPromise)).toMatchObject({
+                committed: true,
+                documentUuid: 'Actor.example',
+            });
+        } finally {
+            await Promise.all([firstClient.close(), secondClient.close()]);
+            await Promise.all([firstServer.close(), secondServer.close()]);
+            broker.close();
+        }
+    });
+
+    it('reports unsupported bridge operations to a client without bridge-ready', async () => {
+        const broker = new BridgeBroker();
+        const { socket, sent } = mockSocket();
+        broker.attach(socket);
+        const server = createFoundryMcpServer(
+            () => undefined,
+            store,
+            () => undefined,
+            broker,
+        );
+        const client = new Client({
+            name: 'older-browser-client',
+            version: '1.0.0',
+        });
+        const [clientTransport, serverTransport] =
+            InMemoryTransport.createLinkedPair();
+        await Promise.all([
+            server.connect(serverTransport),
+            client.connect(clientTransport),
+        ]);
+        try {
+            const response = await client.callTool({
+                name: 'get_document_types',
+                arguments: { documentName: 'Actor' },
+            });
+            expect(response.isError).toBe(true);
+            expect(readToolResult(response).error).toContain(
+                'does not support',
+            );
+            expect(sent).toHaveLength(0);
+        } finally {
+            await client.close();
+            await server.close();
+            broker.close();
         }
     });
 });

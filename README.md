@@ -7,7 +7,7 @@ A private npm monorepo for Foundry VTT v14 and D&D 5e:
 | [paper-character-sheet](packages/paper-character-sheet) | Existing responsive character sheet, native rolls/item actions, inventory and Chest integration | `paper-character-sheet` |
 | [ship-vehicle-sheet](packages/ship-vehicle-sheet) | Ship Manifest Actor and ship management sheet | `ship-vehicle-sheet` |
 | [echoes-of-mystra-tweeks](packages/echoes-of-mystra-tweeks) | Shared PC vision, GM preview, ruler LOS and reversible explored maps | `echoes-of-mystra-tweeks` |
-| [foundry-mcp](packages/foundry-mcp) | [Local GM pairing and read-only status](docs/foundry-mcp.md) | `foundry-mcp` |
+| [foundry-mcp](packages/foundry-mcp) | [Local GM pairing, diagnostics and document operations](docs/foundry-mcp.md) | `foundry-mcp` |
 
 The existing character sheet moved from `packages/module`; its Foundry ID, settings namespace, templates, and runtime behavior are preserved. Ship Manifest adds a separate Ship Actor type for the Overview, Crew, Cargo & Passengers, and Log workflows. Echoes of Mystra Tweaks adds campaign vision utilities; its existing ID retains the spelling “tweeks”.
 

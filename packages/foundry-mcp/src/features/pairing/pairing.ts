@@ -9,12 +9,14 @@ import {
 } from '@template/module-common';
 import { MODULE_ID } from '../../module-id.ts';
 import { collectDiagnostics } from '../diagnostics/collector.ts';
+import { attachBridge, enableSocketWrites } from '../bridge/bridge.ts';
 import { readGrant, hasUpdatedGrant } from './grant.ts';
 
 let activeSocket: WebSocket | undefined;
 let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
 let removePageHide: (() => void) | undefined;
 let stopDiagnostics: (() => void) | undefined;
+let stopBridge: (() => void) | undefined;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 const retryDelays = [1000, 3000, 10000, 30000];
 
@@ -23,6 +25,8 @@ function disconnect(message?: string): void {
     retryTimer = undefined;
     stopDiagnostics?.();
     stopDiagnostics = undefined;
+    stopBridge?.();
+    stopBridge = undefined;
     if (handshakeTimer !== undefined) clearTimeout(handshakeTimer);
     handshakeTimer = undefined;
     const socket = activeSocket;
@@ -184,6 +188,7 @@ function connect(request: PairRequest | GrantRequest, attempt: number): void {
     );
     socket.addEventListener('message', (event) => {
         if (activeSocket !== socket) return;
+        if (handshakeTimer === undefined) return;
         if (isResume && event.data === grantRejected) {
             hasUpdatedGrant();
             disconnect();
@@ -224,6 +229,7 @@ function connect(request: PairRequest | GrantRequest, attempt: number): void {
                 }),
             );
             stopDiagnostics = collectDiagnostics(socket);
+            stopBridge = attachBridge(socket);
         } catch {
             disconnect();
             ui.notifications.error(
@@ -302,6 +308,26 @@ export function registerPairingMenu(): void {
                         action: 'disconnect',
                         label: 'Disconnect',
                         callback: forgetPairing,
+                    },
+                    {
+                        action: 'enable-writes',
+                        label: 'Enable writes for 10 minutes',
+                        callback: () => {
+                            if (!activeSocket) return;
+                            try {
+                                const expiresAt =
+                                    enableSocketWrites(activeSocket);
+                                ui.notifications.info(
+                                    `Bridge writes enabled until ${new Date(expiresAt).toLocaleTimeString()}.`,
+                                );
+                            } catch (error) {
+                                ui.notifications.warn(
+                                    error instanceof Error
+                                        ? error.message
+                                        : 'Could not enable bridge writes.',
+                                );
+                            }
+                        },
                     },
                 ],
             });

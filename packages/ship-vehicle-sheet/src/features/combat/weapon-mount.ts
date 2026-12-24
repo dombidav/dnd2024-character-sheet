@@ -135,24 +135,43 @@ export async function receiveWeapon(
         throw new Error(
             'Import a Ship Weapon from the Items directory or a compendium.',
         );
-    const definition = getWeaponItemData(source);
+    const { ship, next, preview } = previewWeaponLoad(actor, source);
+    if (
+        (await confirmLoadChange(
+            host,
+            ship,
+            next,
+            `Received ${preview.name}`,
+        )) === null
+    )
+        return null;
+    return createOwnedWeapon(actor, source, preview.definition);
+}
+
+export function previewWeaponLoad(
+    actor: foundry.documents.Actor,
+    source: foundry.documents.Item,
+) {
     const ship = getShipState(actor);
     const preview: OwnedShipWeapon = {
         id: 'preview',
         componentId: 'preview',
         name: source.name ?? 'Ship Weapon',
         img: source.img ?? 'icons/svg/item-bag.svg',
-        definition,
+        definition: getWeaponItemData(source),
     };
-    if (
-        (await confirmLoadChange(
-            host,
-            ship,
-            { ...ship, weaponItems: [...(ship.weaponItems ?? []), preview] },
-            `Received ${preview.name}`,
-        )) === null
-    )
-        return null;
+    const next = {
+        ...ship,
+        weaponItems: [...(ship.weaponItems ?? []), preview],
+    };
+    return { ship, next, preview };
+}
+
+export async function createOwnedWeapon(
+    actor: foundry.documents.Actor,
+    source: foundry.documents.Item,
+    definition: OwnedShipWeapon['definition'],
+) {
     const [created] = await actor.createEmbeddedDocuments('Item', [
         {
             name: source.name,

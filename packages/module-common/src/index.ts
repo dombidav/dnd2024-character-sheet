@@ -22,3 +22,16 @@ export {
     parseDiagnostic,
 } from './diagnostics.ts';
 export { type DiagnosticEvent } from './diagnostics.types.js';
+export {
+    bridgeTools,
+    documentNames,
+    writeTools,
+    areBridgeArgsValid,
+    parseBridgeRequest,
+    parseBridgeResponse,
+} from './bridge.ts';
+export {
+    type BridgeTool,
+    type BridgeRequest,
+    type BridgeResponse,
+} from './bridge.types.js';

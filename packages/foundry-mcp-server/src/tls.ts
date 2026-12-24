@@ -1,8 +1,27 @@
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { type ServerOptions } from 'node:https';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { sqyreOrigin } from '@template/module-common';
 import { endpoint } from './bridge-security.ts';
+
+/** Use the existing Windows profile for the hosted bridge. Explicit paths take precedence. */
+export function getSqyreEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const directory = join(
+        env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'),
+        'FoundryMCP',
+    );
+    return {
+        FOUNDRY_MCP_ORIGIN: sqyreOrigin,
+        FOUNDRY_MCP_TLS_CERT:
+            env.FOUNDRY_MCP_TLS_CERT ?? join(directory, 'loopback-cert.pem'),
+        FOUNDRY_MCP_TLS_KEY:
+            env.FOUNDRY_MCP_TLS_KEY ?? join(directory, 'loopback-key.pem'),
+        FOUNDRY_MCP_HTTP_TOKEN_FILE:
+            env.FOUNDRY_MCP_HTTP_TOKEN_FILE ?? join(directory, 'codex-token'),
+    };
+}
 
 /** Load the loopback certificate before binding. Never fall back to plaintext. */
 export function getTlsOptions(

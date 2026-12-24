@@ -21,6 +21,7 @@ import {
     type ShipState,
 } from '../../../src/features/ship-manifest/ship.types.js';
 import { initialCombat } from '../../../src/features/combat/combat-state.ts';
+import { prepareWeaponImport } from '../../../src/features/combat/weapon-import.ts';
 
 const group: ShipComponent = {
     id: 'group',
@@ -82,6 +83,108 @@ function makeShip(): ShipState {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+function importFixture() {
+    vi.stubGlobal('game', { user: { isGM: true } });
+    const system = makeShip();
+    delete system.weaponItems;
+    const source = {
+        name: 'Light Cannon',
+        type: SHIP_WEAPON_TYPE,
+        pack: 'world.weapons',
+        uuid: 'Compendium.world.weapons.Item.cannon',
+        system: item.definition,
+        toObject() {
+            return { name: this.name, system: this.system };
+        },
+    };
+    const items = new Map<string, unknown>();
+    const owned = {
+        ...source,
+        id: 'created',
+        uuid: 'Actor.ship.Item.created',
+        getFlag: () => undefined,
+    };
+    vi.stubGlobal('foundry', {
+        documents: {
+            Item: class {
+                static [Symbol.hasInstance](value: unknown) {
+                    return value === owned;
+                }
+            },
+        },
+        utils: { randomID: () => 'receipt' },
+    });
+    const createEmbeddedDocuments = vi.fn(async () => {
+        items.set(owned.id, owned);
+        return [owned];
+    });
+    const actor = {
+        uuid: 'Actor.ship',
+        isOwner: true,
+        type: SHIP_SUBTYPE,
+        system,
+        items: {
+            get: (id: string) => items.get(id),
+            filter: (isMatch: (value: unknown) => boolean) =>
+                Array.from(items.values()).filter(isMatch),
+        },
+        createEmbeddedDocuments,
+        getFlag: () => undefined,
+    } as unknown as foundry.documents.Actor;
+    return {
+        actor,
+        source: source as unknown as foundry.documents.Item,
+        system,
+        createEmbeddedDocuments,
+    };
+}
+
+it('previews a cargo import without writes and consumes the request once', async () => {
+    const { actor, source, createEmbeddedDocuments } = importFixture();
+    const operation = prepareWeaponImport(actor, source);
+    expect(operation.preview).toMatchObject({
+        destination: 'cargo',
+        beforeKg: 200,
+        afterKg: 1200,
+    });
+    expect(createEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(await operation.commit()).toMatchObject({
+        status: 'created',
+        itemUuid: 'Actor.ship.Item.created',
+        loadKg: 1200,
+    });
+    await expect(operation.commit()).rejects.toThrow('already been used');
+    expect(createEmbeddedDocuments).toHaveBeenCalledOnce();
+});
+
+it('refuses stale, overloaded and missing-group imports before creating an item', async () => {
+    const { actor, source, system, createEmbeddedDocuments } = importFixture();
+    expect(() => prepareWeaponImport(actor, source, 'missing')).toThrow(
+        'target weapon group',
+    );
+    const operation = prepareWeaponImport(actor, source, group.id);
+    system.revisions.cargo = 'changed';
+    await expect(operation.commit()).rejects.toThrow('changed');
+    system.capacityKg = 500;
+    expect(() => prepareWeaponImport(actor, source)).toThrow('150%');
+    expect(createEmbeddedDocuments).not.toHaveBeenCalled();
+});
+
+it('returns the owned weapon identity when mounting fails after creation', async () => {
+    const { actor, source, createEmbeddedDocuments } = importFixture();
+    const operation = prepareWeaponImport(actor, source, group.id);
+    expect(operation.preview).toMatchObject({
+        destination: 'armament',
+        groupName: group.name,
+    });
+    expect(await operation.commit()).toMatchObject({
+        status: 'partial',
+        itemUuid: 'Actor.ship.Item.created',
+        groupId: group.id,
+    });
+    expect(createEmbeddedDocuments).toHaveBeenCalledOnce();
+});
 
 it('mounts, moves and unmounts the same owned weapon without duplicating Item mass', () => {
     const ship = makeShip();

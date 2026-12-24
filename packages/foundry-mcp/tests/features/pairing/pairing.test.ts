@@ -30,6 +30,16 @@ class MockSocket {
         current.push(listener as EventListener);
         this.listeners.set(type, current);
     }
+    removeEventListener(
+        type: string,
+        listener: EventListenerOrEventListenerObject,
+    ): void {
+        const current = this.listeners.get(type) ?? [];
+        this.listeners.set(
+            type,
+            current.filter((item) => item !== listener),
+        );
+    }
     emit(type: string, event: Event = new Event(type)): void {
         for (const listener of this.listeners.get(type) ?? []) listener(event);
     }
@@ -247,7 +257,7 @@ describe('Foundry MCP pairing controls', () => {
                 );
                 storage.getItem.mockReturnValue(grant);
             } else expect(storage.setItem).not.toHaveBeenCalled();
-            expect(MockSocket.instances[0]?.send).toHaveBeenLastCalledWith(
+            expect(MockSocket.instances[0]?.send).toHaveBeenCalledWith(
                 diagnosticsStart,
             );
             expect(MockSocket.instances[0]?.send).toHaveBeenCalledWith(

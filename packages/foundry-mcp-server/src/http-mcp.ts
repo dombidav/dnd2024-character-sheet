@@ -6,6 +6,7 @@ import { type FoundryStatus } from '@template/module-common';
 import { endpoint } from './bridge-security.ts';
 import { createFoundryMcpServer } from './mcp-server.ts';
 import { type DiagnosticStore } from './diagnostics.ts';
+import { type BridgeBroker } from './bridge-broker.ts';
 
 /** Serve authenticated local MCP requests without sharing transport state between clients. */
 export function createHttpHandler(
@@ -13,6 +14,7 @@ export function createHttpHandler(
     readStatus: () => FoundryStatus | undefined,
     diagnostics: DiagnosticStore,
     readActorTypes: () => string[] | undefined,
+    broker: BridgeBroker,
 ) {
     const token = readFileSync(tokenPath, 'utf8').trim();
     if (!/^[a-f0-9]{64}$/.test(token))
@@ -47,6 +49,7 @@ export function createHttpHandler(
             readStatus,
             diagnostics,
             readActorTypes,
+            broker,
         );
         const transport = new StreamableHTTPServerTransport({
             sessionIdGenerator: undefined,
