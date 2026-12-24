@@ -10,6 +10,13 @@ import { getArmamentGroups } from '../combat/armament-state.ts';
 import { changeWeaponGroup } from '../combat/armament-groups.ts';
 import { attachArmamentDrag } from '../combat/armament-drag.ts';
 import {
+    getStoredWeapons,
+    mountWeapon,
+    receiveWeapon,
+    unmountWeapon,
+} from '../combat/weapon-mount.ts';
+import { getOwnedWeapon, SHIP_WEAPON_TYPE } from '../combat/weapon-item.ts';
+import {
     combatMovement,
     getCombat,
     isStationReady,
@@ -93,6 +100,7 @@ const views = [
     { key: 'log', label: 'Log' },
 ] as const;
 const shipRenderSummary = Symbol('ship render summary');
+const shipRenderState = Symbol('ship render state');
 const compactViewport =
     '(max-width: 640px), (max-height: 480px), (pointer: coarse)';
 const scopes = [
@@ -247,7 +255,13 @@ export function registerShipSheet(): void {
             options: HandlebarsRenderOptions,
         ) {
             const base = await super._preparePartContext(id, context, options);
-            const ship = getShipState(this.actor);
+            // Embedded weapon definitions are resolved once per render, shared
+            // by the summary, navigation and body template parts.
+            const shared = context as ApplicationRenderContext & {
+                [shipRenderSummary]?: ReturnType<typeof getRenderSummary>;
+                [shipRenderState]?: ShipState;
+            };
+            const ship = (shared[shipRenderState] ??= getShipState(this.actor));
             const canEditShip = this.#canEditShip;
             const common = {
                 ...base,
@@ -255,9 +269,6 @@ export function registerShipSheet(): void {
                 isEditing: canEditShip && this.#isEditing,
             };
             // Foundry shares this context across the parts of a single render.
-            const shared = context as ApplicationRenderContext & {
-                [shipRenderSummary]?: ReturnType<typeof getRenderSummary>;
-            };
             if (id === 'summary')
                 return {
                     ...common,
@@ -374,6 +385,7 @@ export function registerShipSheet(): void {
                         isFoodCargo: row.category === 'Food',
                     })),
                     passengers: ship.passengers,
+                    storedWeapons: getStoredWeapons(ship),
                 };
             }
             if (this.#view === 'rations') {
@@ -518,11 +530,15 @@ export function registerShipSheet(): void {
                 const stationsById = new Map(
                     ship.stations.map((station) => [station.id, station.name]),
                 );
+                const itemsById = new Map(
+                    ship.weaponItems?.map((item) => [item.id, item]),
+                );
                 return {
                     ...common,
                     isCombat: true,
                     isGm: canEditShip && game.user.isGM,
                     canManageArmament: common.isEditing && game.user.isGM,
+                    storedWeapons: getStoredWeapons(ship),
                     combat,
                     limit,
                     actionsLeft,
@@ -566,6 +582,9 @@ export function registerShipSheet(): void {
                                 const hasFired = combat.isOpen && !!shot;
                                 return {
                                     ...component,
+                                    itemImage: component.itemId
+                                        ? itemsById.get(component.itemId)?.img
+                                        : undefined,
                                     weapon,
                                     hasFired,
                                     canFire:
@@ -782,6 +801,53 @@ export function registerShipSheet(): void {
             );
         }
 
+        get isArmamentEditing(): boolean {
+            return (
+                this.#canEditShip &&
+                this.#isEditing &&
+                game.user.isGM &&
+                this.#view === 'combat'
+            );
+        }
+
+        // boolean-name-exempt: Foundry ActorSheetV2 drag-and-drop override.
+        protected override _canDragDrop(): boolean {
+            return this.isArmamentEditing;
+        }
+
+        // boolean-name-exempt: Foundry ActorSheetV2 drag-and-drop override.
+        protected override _canDragStart(): boolean {
+            return this.isArmamentEditing;
+        }
+
+        protected override async _onDropItem(
+            event: DragEvent,
+            source: foundry.documents.Item,
+        ): Promise<foundry.documents.Item | null> {
+            const target = event.target as HTMLElement | null;
+            if (
+                !this.isArmamentEditing ||
+                source.type !== SHIP_WEAPON_TYPE ||
+                !target?.closest('.ship-armament')
+            )
+                return null;
+            const groupId = target.closest<HTMLElement>('[data-weapon-group]')
+                ?.dataset.weaponGroup;
+            let received: foundry.documents.Item | null = null;
+            await this.#save(async () => {
+                received = await receiveWeapon(this.actor, this, source);
+                return (
+                    received &&
+                    mountWeapon(
+                        getShipState(this.actor),
+                        getOwnedWeapon(received),
+                        groupId,
+                    )
+                );
+            });
+            return received;
+        }
+
         get #canEditShip(): boolean {
             return this.isEditable && this.actor.isOwner && !this.actor.isToken;
         }
@@ -960,6 +1026,36 @@ export function registerShipSheet(): void {
             target: HTMLElement,
         ) {
             const { kind, row } = target.dataset;
+            if (kind === 'open-item' && row) {
+                if (!this.isArmamentEditing) return;
+                const item = this.actor.items.get(row);
+                const sheet =
+                    item instanceof foundry.documents.Item &&
+                    item.type === SHIP_WEAPON_TYPE
+                        ? item.sheet
+                        : undefined;
+                if (sheet instanceof ApplicationV2)
+                    void sheet.render({ force: true });
+                return;
+            }
+            if (kind === 'mount-item' && row) {
+                if (!this.isArmamentEditing) return;
+                return this.#save(async () => {
+                    const item = this.actor.items.get(row);
+                    return item?.type === SHIP_WEAPON_TYPE
+                        ? mountWeapon(
+                              getShipState(this.actor),
+                              getOwnedWeapon(item),
+                          )
+                        : null;
+                });
+            }
+            if (kind === 'unmount-item' && row) {
+                if (!this.isArmamentEditing) return;
+                return this.#save(async () =>
+                    unmountWeapon(getShipState(this.actor), row),
+                );
+            }
             if (kind)
                 return this.#save(() =>
                     changeShipCombat(

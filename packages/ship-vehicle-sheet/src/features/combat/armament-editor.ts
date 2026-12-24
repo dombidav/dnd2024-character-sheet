@@ -102,6 +102,27 @@ async function configureWeapon(
     );
     if (!component) return null;
     const weapon = combat.weapons.find(({ componentId }) => componentId === id);
+    if (component.itemId && weapon) {
+        const data = await ask(host, `Mount settings · ${component.name}`, [
+            field('position', 'Deck / position', weapon.position),
+            field('arc', 'Firing arc', weapon.arc),
+        ]);
+        if (!data) return null;
+        const position = text(data, 'position');
+        const arc = text(data, 'arc');
+        if (position === weapon.position && arc === weapon.arc) return null;
+        return change(
+            {
+                ...combat,
+                weapons: combat.weapons.map((row) =>
+                    row === weapon ? { ...row, position, arc } : row,
+                ),
+            },
+            `Configured ${component.name} mount`,
+            `${position} · ${arc}`,
+            true,
+        );
+    }
     const preset = presets[weapon?.kind ?? 'Cannon'];
     const fields = [
         field('name', 'Weapon name', component.name, {

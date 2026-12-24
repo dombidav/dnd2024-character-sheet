@@ -1,5 +1,11 @@
 import { MODULE_ID } from '../../module-id.ts';
 import { migrateArmamentGroups } from '../combat/armament-state.ts';
+import {
+    getOwnedWeapon,
+    installedWeapon,
+    SHIP_WEAPON_TYPE,
+} from '../combat/weapon-item.ts';
+import { initialCombat } from '../combat/combat-state.ts';
 import { type SailorRoster, type ShipState } from './ship.types.js';
 
 export const SHIP_SUBTYPE = `${MODULE_ID}.ship`;
@@ -137,6 +143,7 @@ export function registerShipModel(): void {
                     armamentType: text(),
                     groupId: text(),
                     stationId: text(),
+                    itemId: text(),
                 }),
                 {
                     initial: [
@@ -151,6 +158,7 @@ export function registerShipModel(): void {
                             armamentType: '',
                             groupId: '',
                             stationId: '',
+                            itemId: '',
                         },
                         {
                             id: 'sails',
@@ -163,6 +171,7 @@ export function registerShipModel(): void {
                             armamentType: '',
                             groupId: '',
                             stationId: '',
+                            itemId: '',
                         },
                         {
                             id: 'helm',
@@ -175,6 +184,7 @@ export function registerShipModel(): void {
                             armamentType: '',
                             groupId: '',
                             stationId: '',
+                            itemId: '',
                         },
                     ],
                 },
@@ -289,5 +299,112 @@ export function registerShipModel(): void {
 export function getShipState(actor: foundry.documents.Actor): ShipState {
     if (actor.type !== SHIP_SUBTYPE) throw new Error('Expected a Ship Actor.');
     // Foundry selects system data by the subtype we registered at init.
-    return actor.system as unknown as ShipState;
+    const ship = actor.system as unknown as ShipState;
+    const weaponItems =
+        actor.items
+            ?.filter((item) => item.type === SHIP_WEAPON_TYPE)
+            .map(getOwnedWeapon) ?? [];
+    if (
+        !weaponItems.length &&
+        !ship.components?.some(
+            (row) => row.armamentType === 'weapon' && row.itemId,
+        )
+    )
+        return ship;
+    const byId = new Map(weaponItems.map((item) => [item.id, item]));
+    const byComponent = new Map(
+        weaponItems.map((item) => [item.componentId, item]),
+    );
+    const components = ship.components.map((component) => {
+        if (component.armamentType !== 'weapon') return component;
+        const item = component.itemId
+            ? byId.get(component.itemId)
+            : byComponent.get(component.id);
+        return item
+            ? {
+                  ...component,
+                  itemId: item.id,
+                  name: item.name,
+                  kg: item.definition.kg,
+              }
+            : component;
+    });
+    const combat = ship.combat ?? initialCombat;
+    const weaponByComponent = new Map(
+        combat.weapons.map((weapon) => [weapon.componentId, weapon]),
+    );
+    for (const component of components) {
+        if (component.armamentType !== 'weapon' || !component.itemId) continue;
+        const item = byId.get(component.itemId);
+        if (item)
+            weaponByComponent.set(
+                component.id,
+                installedWeapon(
+                    { ...item, componentId: component.id },
+                    weaponByComponent.get(component.id),
+                ),
+            );
+        else weaponByComponent.delete(component.id);
+    }
+    return {
+        ...copyShipState(ship),
+        components,
+        combat: { ...combat, weapons: [...weaponByComponent.values()] },
+        weaponItems,
+    };
+}
+
+export function copyShipState(ship: ShipState): ShipState {
+    const {
+        kind,
+        captain,
+        lengthFt,
+        beamFt,
+        heightFt,
+        capacityKg,
+        treasury,
+        loyalty,
+        skill,
+        floodingLevel,
+        components,
+        sailors,
+        officers,
+        stations,
+        cargo,
+        passengers,
+        rations,
+        rationSettledDay,
+        voyage,
+        combat,
+        maintenance,
+        revisions,
+        recent,
+        weaponItems,
+    } = ship;
+    return {
+        kind,
+        captain,
+        lengthFt,
+        beamFt,
+        heightFt,
+        capacityKg,
+        treasury,
+        loyalty,
+        skill,
+        floodingLevel,
+        components,
+        sailors,
+        officers,
+        stations,
+        cargo,
+        passengers,
+        rations,
+        rationSettledDay,
+        voyage,
+        combat,
+        maintenance,
+        revisions,
+        recent,
+        weaponItems,
+    };
 }

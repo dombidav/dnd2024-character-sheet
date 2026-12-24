@@ -1,3 +1,4 @@
 {
-    "TYPES.Actor.ship-vehicle-sheet.ship": "Ship"
+    "TYPES.Actor.ship-vehicle-sheet.ship": "Ship",
+    "TYPES.Item.ship-vehicle-sheet.ship-weapon": "Ship Weapon"
 }

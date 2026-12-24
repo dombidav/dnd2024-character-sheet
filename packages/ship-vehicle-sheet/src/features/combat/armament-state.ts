@@ -68,6 +68,7 @@ export function migrateArmamentGroups(source: Record<string, unknown>): void {
             name: defaultGroupName,
             armamentType: 'group',
             groupId: '',
+            itemId: '',
             stationId,
             hp: 0,
             maxHp: 0,

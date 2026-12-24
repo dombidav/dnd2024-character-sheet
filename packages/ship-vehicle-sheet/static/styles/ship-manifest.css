@@ -244,6 +244,33 @@
     cursor: grab;
 }
 
+.ship-weapon-sheet .window-content {
+    overflow: auto;
+    padding: 1rem;
+}
+
+.ship-weapon-item-form fieldset {
+    display: grid;
+    gap: 0.4rem;
+    border: 0;
+    padding: 0;
+}
+
+.ship-weapon-item-form label {
+    display: grid;
+    grid-template-columns: minmax(7rem, 1fr) 1.6fr;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.ship-manifest .ship-weapon-icon {
+    width: 1.6rem;
+    height: 1.6rem;
+    object-fit: cover;
+    vertical-align: middle;
+    margin-inline-end: 0.35rem;
+}
+
 .ship-manifest input.ship-hp {
     width: 7ch;
     padding-inline: 0.3rem;

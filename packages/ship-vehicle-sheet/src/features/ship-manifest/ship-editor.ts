@@ -1,5 +1,9 @@
 import { waitForShipDialog } from './ship-dialog.ts';
-import { getShipState, MAX_BASE_CREW_QUALITY } from './ship-model.ts';
+import {
+    copyShipState,
+    getShipState,
+    MAX_BASE_CREW_QUALITY,
+} from './ship-model.ts';
 import {
     CARGO_CATEGORIES,
     formatKg,
@@ -202,56 +206,7 @@ function applyRow<T extends { id: string }>(rows: readonly T[], next: T): T[] {
 const crewScopes = ['crew'] as const;
 
 export function snapshotShip(actor: foundry.documents.Actor): ShipState {
-    const {
-        kind,
-        captain,
-        lengthFt,
-        beamFt,
-        heightFt,
-        capacityKg,
-        treasury,
-        loyalty,
-        skill,
-        floodingLevel,
-        components,
-        sailors,
-        officers,
-        stations,
-        cargo,
-        passengers,
-        rations,
-        rationSettledDay,
-        voyage,
-        combat,
-        maintenance,
-        revisions,
-        recent,
-    } = getShipState(actor);
-    return {
-        kind,
-        captain,
-        lengthFt,
-        beamFt,
-        heightFt,
-        capacityKg,
-        treasury,
-        loyalty,
-        skill,
-        floodingLevel,
-        components,
-        sailors,
-        officers,
-        stations,
-        cargo,
-        passengers,
-        rations,
-        rationSettledDay,
-        voyage,
-        combat,
-        maintenance,
-        revisions,
-        recent,
-    };
+    return copyShipState(getShipState(actor));
 }
 
 export async function editShipDetails(
@@ -502,6 +457,7 @@ export async function editShipRow(
                 armamentType: '' as const,
                 groupId: '',
                 stationId: '',
+                itemId: '',
             };
             result = { ...ship, components: applyRow(ship.components, next) };
             detail = changedFields(fields, data);
@@ -744,7 +700,7 @@ export async function removeShipRow(
         (section === 'components' && ['hull', 'sails', 'helm'].includes(id))
     )
         return null;
-    if (component?.armamentType === 'group') return null;
+    if (component?.armamentType === 'group' || component?.itemId) return null;
     const isWeapon = component?.armamentType === 'weapon';
     if (isWeapon && !game.user.isGM) return null;
     if (

@@ -210,6 +210,9 @@
             {{/each}}
         </ul>
     </section>
+    {{#if storedWeapons.length}}<section class="ship-panel"><h3>Stored ship weapons</h3><ul class="ship-rows">
+        {{#each storedWeapons}}<li><div><strong><img class="ship-weapon-icon" src="{{img}}" alt="">{{name}}</strong><small>{{definition.kg}} kg · {{definition.kind}}</small></div></li>{{/each}}
+    </ul></section>{{/if}}
     <section class="ship-panel">
         <div class="ship-heading"><h3>Passengers</h3>
             {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="passengers">Add passengers</button>{{/if}}
@@ -326,6 +329,7 @@
         <div class="ship-heading"><h3>Armament</h3>{{#if canManageArmament}}
             <button type="button" data-action="shipCombat" data-kind="group-add">Add group</button>
         {{/if}}</div>
+        {{#if canManageArmament}}<p class="ship-muted">Drag a Ship Weapon item from a compendium or the Items directory onto a group to mount it.</p>{{/if}}
         {{#each armament}}
         <section class="ship-weapon-group" data-weapon-group="{{id}}">
             <div class="ship-heading">
@@ -336,22 +340,29 @@
                 </div>{{/if}}
             </div>
             <ul class="ship-rows">{{#each weapons}}
-                <li{{#if @root.canManageArmament}} draggable="true" data-weapon-id="{{id}}"{{/if}}><div><strong>{{name}}</strong>
+                <li{{#if @root.canManageArmament}} draggable="true" data-weapon-id="{{id}}"{{/if}}><div><strong>{{#if itemImage}}<img class="ship-weapon-icon" src="{{itemImage}}" alt="">{{/if}}{{name}}</strong>
                     {{#if weapon}}<small>{{weapon.kind}}{{#if weapon.position}} · {{weapon.position}}{{/if}}{{#if weapon.arc}} · {{weapon.arc}}{{/if}} · {{weapon.normalRange}} / {{weapon.longRange}} ft · {{sailorNeed}} sailors{{#if hasFired}} · Fired{{/if}}</small>
                     <small>Attack {{attackFormula}}</small>
                     <small>Damage {{damageFormula}}{{#if damageType}} · {{damageType}}{{/if}}</small>
                     {{#if hasRolls}}<small>Shot results · {{#if hasAttack}}Attack {{attackTotal}}{{#if hasDamage}} · {{/if}}{{/if}}{{#if hasDamage}}Damage {{damageTotal}}{{/if}}</small>{{/if}}{{else}}<small>Unconfigured weapon</small>{{/if}}
                 </div>
                 <div class="ship-row-actions">
-                    {{#if @root.canManageArmament}}<button type="button" data-action="shipCombat" data-kind="weapon" data-row="{{id}}" aria-label="Configure {{name}}">Configure</button>
+                    {{#if @root.canManageArmament}}<button type="button" data-action="shipCombat" data-kind="weapon" data-row="{{id}}" aria-label="Configure {{name}}">{{#if itemId}}Mount settings{{else}}Configure{{/if}}</button>
+                        {{#if itemId}}<button type="button" data-action="shipCombat" data-kind="open-item" data-row="{{itemId}}" aria-label="Open {{name}} item">Item</button>{{/if}}
                         {{#if weapon}}<button type="button" data-action="shipCombat" data-kind="ammo" data-row="{{id}}" aria-label="Ammunition for {{name}}">Ammunition</button>{{/if}}
-                        <button type="button" data-action="shipRemove" data-section="components" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                        {{#if itemId}}<button type="button" data-action="shipCombat" data-kind="unmount-item" data-row="{{id}}" aria-label="Unmount {{name}}">Unmount</button>{{else}}<button type="button" data-action="shipRemove" data-section="components" data-row="{{id}}" aria-label="Remove {{name}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{{/if}}
                     {{/if}}
                     {{#if @root.canEditShip}}{{#if canFire}}<button type="button" data-action="shipCombat" data-kind="fire" data-row="{{id}}" aria-label="Fire {{name}}">Fire</button>{{/if}}{{/if}}
                 </div></li>
             {{else}}<li class="ship-muted">No weapons in this group.</li>{{/each}}</ul>
         </section>
         {{else}}<p class="ship-muted">No weapon groups.</p>{{/each}}
+        {{#if storedWeapons.length}}<section class="ship-weapon-group"><h4>Stored ship weapons</h4>
+            <ul class="ship-rows">{{#each storedWeapons}}
+                <li{{#if @root.canManageArmament}} draggable="true" data-item-id="{{id}}"{{/if}}><div><strong><img class="ship-weapon-icon" src="{{img}}" alt="">{{name}}</strong><small>{{definition.kg}} kg · {{definition.kind}}</small></div>
+                {{#if @root.canManageArmament}}<div class="ship-row-actions"><button type="button" data-action="shipCombat" data-kind="open-item" data-row="{{id}}">Item</button><button type="button" data-action="shipCombat" data-kind="mount-item" data-row="{{id}}" aria-label="Mount {{name}}">Mount</button></div>{{/if}}</li>
+            {{/each}}</ul>
+        </section>{{/if}}
     </section>
     {{#if shots.length}}
     <section class="ship-panel"><h3>Shots this turn</h3>

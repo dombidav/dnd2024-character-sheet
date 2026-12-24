@@ -1,6 +1,7 @@
 import { type RationBatch } from '../rations/rations.types.js';
 import { type Voyage } from '../voyage/voyage.types.js';
 import { type ShipCombat } from '../combat/combat.types.js';
+import { type OwnedShipWeapon } from '../combat/weapon-item.types.js';
 import { type ShipMaintenance } from '../maintenance/maintenance.types.js';
 import { type ShipLogCorrection } from './ship-undo.types.js';
 
@@ -36,6 +37,7 @@ export interface ShipComponent {
     armamentType?: '' | 'weapon' | 'group';
     groupId?: string;
     stationId?: string;
+    itemId?: string;
 }
 
 export interface SailorRoster {
@@ -119,6 +121,7 @@ export interface ShipState {
     maintenance: ShipMaintenance | null;
     revisions: Record<ShipScope, string>;
     recent: ShipReceipt[];
+    weaponItems?: OwnedShipWeapon[];
 }
 
 export interface ShipChange {

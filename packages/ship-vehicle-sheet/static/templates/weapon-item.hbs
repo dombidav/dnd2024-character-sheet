@@ -1,0 +1,18 @@
+<div class="ship-weapon-item-form">
+    <div class="ship-heading"><img src="{{image}}" alt="" width="64" height="64"><h2>{{name}}</h2></div>
+    <fieldset {{#unless isEditableWeapon}}disabled{{/unless}}>
+        <label>Name <input type="text" name="name" value="{{name}}" required></label>
+        <label>Image <input type="text" name="img" value="{{image}}"></label>
+        <label>Weapon type <select name="system.kind"><option value="Cannon" {{#if isCannon}}selected{{/if}}>Cannon</option><option value="Ballista" {{#unless isCannon}}selected{{/unless}}>Ballista</option></select></label>
+        <label>Mass (kg) <input type="number" name="system.kg" value="{{weapon.kg}}" min="0" step="any" required></label>
+        <label>Sailors required <input type="number" name="system.crew" value="{{weapon.crew}}" min="1" step="1" required></label>
+        <label>Attack formula <input type="text" name="system.attackFormula" value="{{weapon.attackFormula}}" required></label>
+        <label>Attack modifier <input type="number" name="system.attack" value="{{weapon.attack}}" min="-100" max="100" step="1" required></label>
+        <label>Damage formula <input type="text" name="system.damageFormula" value="{{weapon.damageFormula}}" required></label>
+        <label>Damage type <input type="text" name="system.damageType" value="{{weapon.damageType}}"></label>
+        <label>Normal range (ft) <input type="number" name="system.normalRange" value="{{weapon.normalRange}}" min="0" step="1" required></label>
+        <label>Long range (ft) <input type="number" name="system.longRange" value="{{weapon.longRange}}" min="0" step="1" required></label>
+        <label>Description <textarea name="system.description" rows="3">{{weapon.description}}</textarea></label>
+    </fieldset>
+    {{#if isEditableWeapon}}<button type="submit">Save weapon</button>{{/if}}
+</div>

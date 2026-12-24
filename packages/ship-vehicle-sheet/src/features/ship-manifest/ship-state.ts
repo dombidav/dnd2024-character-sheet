@@ -127,10 +127,16 @@ export function loadTotals(ship: ShipState) {
         people += row.kgTotal;
         aboard += row.count;
     }
+    const mountedItemIds = ship.weaponItems?.length
+        ? new Set<string>()
+        : undefined;
     for (const row of ship.components) {
         if (row.id !== 'hull' && row.id !== 'sails' && row.id !== 'helm')
             mounted += row.kg;
+        if (row.itemId) mountedItemIds?.add(row.itemId);
     }
+    for (const item of ship.weaponItems ?? [])
+        if (!mountedItemIds?.has(item.id)) goods += item.definition.kg;
     const flooding = ship.floodingLevel * 1000;
     const total = goods + people + mounted + rations + flooding;
     const ratio = ship.capacityKg > 0 ? total / ship.capacityKg : null;

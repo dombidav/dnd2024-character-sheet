@@ -126,6 +126,7 @@ export async function editWeaponGroup(
         kg: 0,
         armamentType: 'group',
         groupId: '',
+        itemId: '',
         stationId: text(data, 'stationId'),
     };
     if (
