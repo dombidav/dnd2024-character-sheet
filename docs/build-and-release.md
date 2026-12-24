@@ -4,13 +4,14 @@
 
 ## Module targets
 
-The repository has three independently built/published modules:
+The repository builds four Foundry modules. Three support GitHub publication.
 
 | CLI key / workspace directory | npm workspace | Output |
 | --- | --- | --- |
 | `paper-character-sheet` | `@template/paper-character-sheet` | `dist/paper-character-sheet` |
 | `ship-vehicle-sheet` | `@template/ship-vehicle-sheet` | `dist/ship-vehicle-sheet` |
 | `echoes-of-mystra-tweeks` | `@template/echoes-of-mystra-tweeks` | `dist/echoes-of-mystra-tweeks` |
+| `foundry-mcp` | `@template/foundry-mcp` | `dist/foundry-mcp` |
 
 Every module owns its manifest and runtime ID. The [build-time catalog](../scripts/release/modules.ts) selects release metadata; runtime modules do not import the catalog or one another. Ship Manifest adds a Ship Actor subtype. Echoes of Mystra Tweaks provides shared PC vision, GM preview, ruler LOS and reversible explored maps.
 
@@ -23,7 +24,7 @@ npm run build:ship-vehicle-sheet
 npm run test:ship-vehicle-sheet
 ```
 
-`build` builds all three modules; `build:<module>` builds only the selected workspace. Each [Vite configuration](../packages/paper-character-sheet/vite.config.ts) uses the common [build helper](../scripts/build-module/build-module.ts) with its own root, source entry, static files, and output directory. Building one module never empties another module's output. No ZIP or version change occurs during ordinary builds.
+`build` builds all four modules. `build:<module>` builds only the selected workspace. Each [Vite configuration](../packages/paper-character-sheet/vite.config.ts) uses the common [build helper](../scripts/build-module/build-module.ts) with its own root, source entry, static files, and output directory. Building one module never empties another module's output. Ordinary builds leave ZIPs and versions untouched.
 
 Vite emits minified native ES2023 modules, content-hashed entry points, and generated `module.json`, without source maps or bundled Foundry runtime. Static assets come from that module's `static/`. Shared workspace source is tree-shaken. Empty module entry points contain no hooks, listeners, or library code. There is no development server, HMR, or watch build.
 
@@ -38,6 +39,7 @@ Copy `dist/<module>/` into `<Foundry user data>/Data/modules/<module-id>/` for m
 | Workspace versions | Private `0.0.0` linking metadata; unchanged by releases. |
 | Ship `static/module.json` version | Independent Ship release version. Begins at `0.0.1` and increases by patch only. |
 | Tweaks `static/module.json` version | Independent version from `0.0.1`, patch increments for every ZIP. |
+| Foundry MCP `static/module.json` version | Independent local version from `0.0.1`, patch increments for every ZIP. |
 | Paper source manifest | Placeholder `0.0.0`; replaced during builds. |
 | Each source manifest `id` | Authoritative ID for runtime namespaces, output manifests, and archive names. |
 
@@ -106,6 +108,8 @@ npm run release:package -- patch ship-vehicle-sheet
 Use `patch` for Ship and Tweaks, and `patch` or `minor` for Paper. Every new local ZIP increments the selected version, including test builds. Keep earlier ZIPs and commit the updated Ship/Tweaks source manifest or Paper root version files as appropriate. An upload retry reuses its existing ZIP without rebuilding. Local packaging does not commit, tag, or push. Unknown targets fail before versioning. Version metadata is restored when local packaging fails.
 
 The archive helper rejects symlinks, hidden/development files, TypeScript source, tests, source maps, dependency directories, and tool configs. It requires the manifest's declared script entry, refuses overwriting an archive, and removes incomplete writes. Git ignores ZIPs; `releases/.gitkeep` retains the directory.
+
+For the [local Foundry MCP bridge](foundry-mcp.md), use `npm run release:package -- patch foundry-mcp` and commit the module's source manifest. The Node.js server runs separately from the ZIP. Release commands and GitHub tags exclude this module.
 
 ### Manual Sqyre upload
 

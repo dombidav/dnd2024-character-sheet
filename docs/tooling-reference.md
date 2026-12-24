@@ -15,7 +15,7 @@ These exported helpers are development tools, not workspace runtime APIs. Keep t
 | `npm(args, cwd, isQuiet?)` | Run the current npm CLI through the current Node executable, using `npm_execpath`. |
 | `createReleaseMetadata(repository, tag, version)` | Resolve a module-specific tag against its version and derive the stable channel, versioned download URL, and archive filename. |
 | `getReleaseModule(key?)` | Resolve a known build/release target; default to Paper Character Sheet, reject unknown names. |
-| `getTaggedModule(tag, version)` | Select a module from its stable release tag. Ship uses its source manifest version and legacy `v<version>` tags select Paper. |
+| `getTaggedModule(tag, version)` | Select a published module from its stable tag. Ship and Tweaks use source manifest versions. Legacy `v<version>` tags select Paper. Local-only Foundry MCP has no release tag. |
 | `createModuleBuild(key)` | Create an isolated Vite configuration with common production settings. |
 | `validateChannelUpdate(current, next)` | Reject malformed/cross-module manifests and channel downgrades; allow same-version retries. |
 | `requireReleaseBranch(root, branch)` | Enforce an exact branch or any attached branch for `*`; skip checks for `null`. |

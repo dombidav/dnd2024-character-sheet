@@ -7,6 +7,7 @@ A private npm monorepo for Foundry VTT v14 and D&D 5e:
 | [paper-character-sheet](packages/paper-character-sheet) | Existing responsive character sheet, native rolls/item actions, inventory and Chest integration | `paper-character-sheet` |
 | [ship-vehicle-sheet](packages/ship-vehicle-sheet) | Ship Manifest Actor and ship management sheet | `ship-vehicle-sheet` |
 | [echoes-of-mystra-tweeks](packages/echoes-of-mystra-tweeks) | Shared PC vision, GM preview, ruler LOS and reversible explored maps | `echoes-of-mystra-tweeks` |
+| [foundry-mcp](packages/foundry-mcp) | [Local GM pairing and read-only status](docs/foundry-mcp.md) | `foundry-mcp` |
 
 The existing character sheet moved from `packages/module`; its Foundry ID, settings namespace, templates, and runtime behavior are preserved. Ship Manifest adds a separate Ship Actor type for the Overview, Crew, Cargo & Passengers, and Log workflows. Echoes of Mystra Tweaks adds campaign vision utilities; its existing ID retains the spelling “tweeks”.
 
@@ -33,6 +34,7 @@ Run commands from the repository root:
 | Paper Character Sheet | `npm run build:paper-character-sheet` | `npm run test:paper-character-sheet` | `npm run publish:paper-character-sheet` |
 | ShipVehicleSheet | `npm run build:ship-vehicle-sheet` | `npm run test:ship-vehicle-sheet` | `npm run publish:ship-vehicle-sheet` |
 | EchoesOfMystraTweeks | `npm run build:echoes-of-mystra-tweeks` | `npm run test:echoes-of-mystra-tweeks` | `npm run publish:echoes-of-mystra-tweeks` |
+| Foundry MCP | `npm run build:foundry-mcp` | `npm run test:foundry-mcp` | Local ZIP only |
 
 Each module's own `package.json` exposes `build`, `test`, `typecheck`, and `publish`. Empty scaffolds pass the targeted test command without fabricated test cases. The root `test` runs all workspace and tooling tests; `test:watch` enables Vitest watch mode.
 
@@ -55,7 +57,8 @@ Omitting the module defaults to Paper Character Sheet for compatibility. Every n
 | `@template/foundry-core` | System-independent Foundry helpers and types | None |
 | `@template/dnd5e-core` | Stable, stateless D&D 5e helpers and types | foundry-core |
 | `@template/module-common` | Shared project-specific functionality | Both core packages |
-| The three module workspaces | Independent manifests, lifecycle, settings, UI, features | All three shared packages; no other module |
+| The four module workspaces | Independent manifests, lifecycle, settings, UI, features | All three shared packages; no other module |
+| `@template/foundry-mcp-server` | Local Node.js MCP server | module-common |
 
 Shared packages export TypeScript source for tree-shaking and perform no automatic initialization. Workspace versions stay `0.0.0` as internal link metadata. Use npm-compatible dependency versions; never `workspace:*`. Extend modules downstream; changes to `dnd5e-core` require a concrete, documented need. See [architecture](docs/architecture.md) and [contributor instructions](AGENTS.md).
 

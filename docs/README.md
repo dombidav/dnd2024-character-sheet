@@ -7,6 +7,7 @@ This wiki covers the Paper Character Sheet, [Ship Manifest](../packages/ship-veh
 | Goal | Page |
 | --- | --- |
 | Install, build, and run the module | [Getting started](getting-started.md) |
+| Pair a local Foundry GM client with the MCP server | [Foundry MCP](foundry-mcp.md) |
 | Run the Paper Character Sheet live checks | [PoC guide](paper-sheet-poc.md) |
 | Run the full Paper Character Sheet manual regression suite | [Test cases](test-cases.md) |
 | Choose the correct workspace and design a feature | [Architecture](architecture.md) |

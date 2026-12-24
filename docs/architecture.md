@@ -8,7 +8,8 @@ An arrow means "may depend on":
 
 ```mermaid
 flowchart LR
-    M[paper-character-sheet / ship-vehicle-sheet / echoes-of-mystra-tweeks] --> C[module-common]
+    M[paper-character-sheet / ship-vehicle-sheet / echoes-of-mystra-tweeks / foundry-mcp] --> C[module-common]
+    S[foundry-mcp-server] --> C
     C --> D[dnd5e-core]
     D --> F[foundry-core]
     M --> D
@@ -29,11 +30,11 @@ Keep dependencies acyclic. Shared packages must not import a module's lifecycle 
 
 Give each application package its own manifest, `MODULE_ID`, settings facade, verbose controller, and lifecycle entry point. Shared code receives any required module context through ordinary function arguments. A shared mutable `SettingsUtils.configure(id)` would couple otherwise independent modules, so the current factory keeps the namespace explicit.
 
-There are six workspaces: three shared libraries and three independent modules. `npm run build` builds all modules into separate `dist/<module>` directories. Module-specific build/test/publish commands select one workspace. The build-time catalog in `scripts/release/modules.ts` registers manifests and release targets; it is never imported into runtime code. Modules must not depend on one another. Each module has its own release tag and stable Foundry update channel; see [Build and release](build-and-release.md).
+The eight workspaces include three shared libraries, four independent Foundry modules and a local Node.js server. `npm run build` builds all modules into separate `dist/<module>` directories. The build-time catalog in `scripts/release/modules.ts` registers manifests and release targets. Runtime code never imports it. Modules must not depend on one another. The [Foundry MCP bridge](foundry-mcp.md) uses local ZIP packaging. The other three modules have independent release tags and update channels. See [Build and release](build-and-release.md).
 
 Prefer adapting downstream code over changing `dnd5e-core`. Its partial contracts target Foundry v14 and D&D 5e 6.0.6. Shared convenience alone does not justify moving module-specific behavior into that stable layer.
 
-All workspaces are private. Use npm-compatible dependency versions such as `0.0.0` for the current internal links; the project does not use `workspace:*`. Workspace versions are linking metadata. Ship Manifest uses its source manifest version. The root version controls Paper. Tweaks owns its source manifest version and uses patch increments from 0.0.1. See [Build and release](build-and-release.md).
+All workspaces are private. Use npm-compatible dependency versions such as `0.0.0` for the current internal links. Workspace versions are linking metadata. The root version controls Paper. Ship Manifest, Tweaks and Foundry MCP each use their own source manifest version with patch increments from 0.0.1. See [Build and release](build-and-release.md).
 
 ## Module layout
 

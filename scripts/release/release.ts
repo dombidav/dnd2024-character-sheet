@@ -53,6 +53,9 @@ try {
         );
     }
     const target = getReleaseModule(process.argv[3]);
+    if (target.isLocalOnly) {
+        throw new Error(`${target.key} supports local ZIP packaging only.`);
+    }
     requireAllowedIncrement(target, increment);
     versionFiles = getVersionFiles(target);
     const buildArgs = ['run', `build:${target.key}`];

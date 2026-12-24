@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import sourceManifest from '../../../packages/paper-character-sheet/static/module.json' with { type: 'json' };
 import { createManifest } from '../manifest.ts';
-import { getReleaseModule, releaseModules } from '../modules.ts';
+import {
+    getReleaseModule,
+    getTaggedModule,
+    releaseModules,
+} from '../modules.ts';
 
 describe('release manifest', () => {
+    it('keeps the local MCP module out of tagged releases', () => {
+        const { version } = getReleaseModule('foundry-mcp').manifest;
+        expect(() =>
+            getTaggedModule(`foundry-mcp-v${version}`, version),
+        ).toThrow('must match');
+    });
+
     it.each(releaseModules)(
         'uses only the selected $key source manifest',
         (target) => {
@@ -23,7 +34,7 @@ describe('release manifest', () => {
         expect(manifest.version).toBe('2.3.4');
         expect(manifest.manifest).toBeUndefined();
         expect(manifest.download).toBeUndefined();
-        expect(manifest.relationships.systems).toContainEqual(
+        expect(manifest.relationships?.systems).toContainEqual(
             expect.objectContaining({ id: 'dnd5e', type: 'system' }),
         );
     });

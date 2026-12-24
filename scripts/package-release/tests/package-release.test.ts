@@ -146,7 +146,7 @@ describe('selected-module local packaging in isolated fixtures', () => {
         30_000,
     );
 
-    it.each(['ship-vehicle-sheet', 'echoes-of-mystra-tweeks'])(
+    it.each(['ship-vehicle-sheet', 'echoes-of-mystra-tweeks', 'foundry-mcp'])(
         'packages %s at 0.0.1 and then 0.0.2 with root metadata intact',
         async (key) => {
             const rootVersion = await readFile(join(root, 'package.json'));

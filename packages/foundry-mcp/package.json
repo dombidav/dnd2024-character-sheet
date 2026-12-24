@@ -1,0 +1,15 @@
+{
+    "name": "@template/foundry-mcp",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "typecheck": "tsc -p tsconfig.json",
+        "test": "vitest run --root ../.. packages/foundry-mcp/tests --passWithNoTests"
+    },
+    "dependencies": {
+        "@template/foundry-core": "0.0.0",
+        "@template/module-common": "0.0.0"
+    }
+}

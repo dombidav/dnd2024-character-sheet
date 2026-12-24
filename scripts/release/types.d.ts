@@ -8,8 +8,19 @@ export interface ReleaseUrls {
 /** One independently built and published Foundry module (tooling only). */
 export interface ReleaseModule {
     key: string;
-    manifest: typeof SourceManifest;
+    manifest: Omit<
+        typeof SourceManifest,
+        'styles' | 'relationships' | 'compatibility'
+    > &
+        Partial<Pick<typeof SourceManifest, 'styles' | 'relationships'>> & {
+            compatibility: {
+                minimum: string;
+                verified?: string;
+                maximum: string;
+            };
+        };
     hasIndependentVersion?: boolean;
+    isLocalOnly?: boolean;
 }
 
 /**

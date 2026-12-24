@@ -15,7 +15,7 @@ Run these from the repository root:
 | `npm run test` | Vitest unit tests in Node. |
 | `npm run test:watch` | Vitest watch mode. |
 | `npm run check` | Typechecking, lint, and unit tests. |
-| `npm run build` | Separate production bundles and manifests for all three modules. |
+| `npm run build` | Separate production bundles and manifests for all four modules. |
 | `npm run build:<module>` | Build one module. |
 | `npm run test:<module>` | Test one module; empty scaffolds succeed without fabricated tests. |
 | `npm run publish:<module>` | Check, version, package, tag, and push one module under the release configuration. |
