@@ -32,15 +32,25 @@ it('accepts a weapon drag from the same armament panel and moves it to the targe
                     implementation: {
                         getDragEventData: () => ({
                             type: 'Item',
-                            uuid: 'Item.test',
+                            uuid: 'Compendium.world.ship-weapon-compendium.Item.test',
                         }),
                     },
                 },
             },
         },
     });
+    for (const type of ['dragenter', 'dragover']) {
+        expect(
+            dispatch(type, '[data-weapon-group]', { weaponGroup: 'target' })
+                .defaultPrevented,
+        ).toBe(true);
+        expect(transfer.dropEffect).toBe('copy');
+    }
     dispatch('drop', '[data-weapon-group]', { weaponGroup: 'target' });
-    expect(receive).toHaveBeenCalledExactlyOnceWith('Item.test', 'target');
+    expect(receive).toHaveBeenCalledExactlyOnceWith(
+        'Compendium.world.ship-weapon-compendium.Item.test',
+        'target',
+    );
     expect(move).not.toHaveBeenCalled();
     dispatch('dragstart', '[data-weapon-id]', { weaponId: 'cannon' });
     expect(transfer.setData).toHaveBeenCalledWith(

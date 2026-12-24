@@ -361,7 +361,7 @@
         {{#if storedWeapons.length}}<section class="ship-weapon-group"><h4>Stored ship weapons</h4>
             <ul class="ship-rows">{{#each storedWeapons}}
                 <li{{#if @root.canManageArmament}} draggable="true" data-item-id="{{id}}"{{/if}}><div><strong><img class="ship-weapon-icon" src="{{img}}" alt="">{{name}}</strong><small>{{definition.kg}} kg · {{definition.kind}}</small></div>
-                {{#if @root.canManageArmament}}<div class="ship-row-actions"><button type="button" data-action="shipCombat" data-kind="open-item" data-row="{{id}}">Item</button><button type="button" data-action="shipCombat" data-kind="mount-item" data-row="{{id}}" aria-label="Mount {{name}}">Mount</button></div>{{/if}}</li>
+                {{#if @root.canManageArmament}}<div class="ship-row-actions"><button type="button" data-action="shipCombat" data-kind="open-item" data-row="{{id}}">Item</button><button type="button" data-action="shipCombat" data-kind="mount-item" data-row="{{id}}" aria-label="Mount {{name}}">Mount</button><button type="button" data-action="shipCombat" data-kind="remove-stored" data-row="{{id}}" aria-label="Remove stored {{name}}">Remove</button></div>{{/if}}</li>
             {{/each}}</ul>
         </section>{{/if}}
     </section>

@@ -196,6 +196,7 @@ export function registerShipSheet(): void {
 
         #view: ShipView = 'overview';
         #isEditing = false;
+        #armamentPanel?: HTMLElement;
         #isDark: boolean | undefined;
         #isBusy = false;
         #pendingHp: Promise<void> | undefined;
@@ -733,6 +734,29 @@ export function registerShipSheet(): void {
                 'ship-manifest-dark',
                 this.#darkTheme,
             );
+            if (this.#canReceiveWeapon) {
+                const panel =
+                    this.element.querySelector<HTMLElement>('.ship-armament');
+                if (panel && panel !== this.#armamentPanel) {
+                    this.#armamentPanel = panel;
+                    attachArmamentDrag(
+                        panel,
+                        (weaponId, groupId) => {
+                            if (!this.#isEditing || !game.user.isGM) return;
+                            void this.#save(async () =>
+                                changeWeaponGroup(
+                                    getShipState(this.actor),
+                                    weaponId,
+                                    groupId,
+                                ),
+                            );
+                        },
+                        (uuid, groupId) => {
+                            void this.#importWeapon(groupId, uuid);
+                        },
+                    );
+                }
+            }
             if (this.#view === 'rations' || this.#view === 'voyage') {
                 this.#worldTimeHook ??= Hooks.on(
                     'updateWorldTime',
@@ -751,6 +775,7 @@ export function registerShipSheet(): void {
         }
 
         protected override _onClose(options: ApplicationClosingOptions): void {
+            this.#armamentPanel = undefined;
             this.#stopMobileRotation?.();
             this.#stopMobileRotation = undefined;
             this.#stopRationUpdates();
@@ -770,27 +795,6 @@ export function registerShipSheet(): void {
         ): void {
             super._attachPartListeners(id, element, options);
             if (id !== 'body' || !this.#canEditShip) return;
-            if (this.#view === 'combat' && this.#isEditing && game.user.isGM) {
-                const panel =
-                    element.querySelector<HTMLElement>('.ship-armament');
-                if (panel)
-                    attachArmamentDrag(
-                        panel,
-                        (weaponId, groupId) => {
-                            if (!this.#isEditing || !game.user.isGM) return;
-                            void this.#save(async () =>
-                                changeWeaponGroup(
-                                    getShipState(this.actor),
-                                    weaponId,
-                                    groupId,
-                                ),
-                            );
-                        },
-                        (uuid, groupId) => {
-                            void this.#importWeapon(groupId, uuid);
-                        },
-                    );
-            }
             if (this.#view !== 'overview') return;
             const panel = element.querySelector<HTMLElement>('.ship-condition');
             if (panel)
@@ -799,16 +803,23 @@ export function registerShipSheet(): void {
                 );
         }
 
+        get #canReceiveWeapon(): boolean {
+            return (
+                this.#canEditShip && game.user.isGM && this.#view === 'combat'
+            );
+        }
+
         #importWeapon(groupId?: string, uuid?: string) {
-            if (!this.isArmamentEditing) return;
+            if (!this.#canReceiveWeapon || (!uuid && !this.#isEditing)) return;
             return this.#withShipUpdate(async () => {
                 const source = uuid
                     ? await foundry.utils.fromUuid(uuid)
                     : await chooseWeapon(this);
                 if (
-                    !this.isArmamentEditing ||
+                    !this.#canReceiveWeapon ||
                     !(source instanceof foundry.documents.Item) ||
-                    source.type !== SHIP_WEAPON_TYPE
+                    source.type !== SHIP_WEAPON_TYPE ||
+                    (!this.#isEditing && !source.pack)
                 )
                     return;
                 const revisions = { ...getShipState(this.actor).revisions };
@@ -818,7 +829,7 @@ export function registerShipSheet(): void {
                 if (
                     !received ||
                     !this.element?.isConnected ||
-                    !this.isArmamentEditing
+                    !this.#canReceiveWeapon
                 )
                     return;
                 const change = mountWeapon(
@@ -1044,6 +1055,30 @@ export function registerShipSheet(): void {
         ) {
             const { kind, row } = target.dataset;
             if (kind === 'catalog' && row) return this.#importWeapon(row);
+            if (kind === 'remove-stored' && row) {
+                if (!this.isArmamentEditing) return;
+                return this.#withShipUpdate(async () => {
+                    const item = this.actor.items.get(row);
+                    if (item?.type !== SHIP_WEAPON_TYPE) return;
+                    const isConfirmed =
+                        await foundry.applications.api.DialogV2.confirm({
+                            window: { title: 'Remove stored ship weapon' },
+                            content:
+                                '<p>Permanently remove this stored weapon from the ship?</p>',
+                            rejectClose: false,
+                        });
+                    if (
+                        !isConfirmed ||
+                        !this.isArmamentEditing ||
+                        this.actor.items.get(row) !== item ||
+                        getShipState(this.actor).components.some(
+                            (component) => component.itemId === row,
+                        )
+                    )
+                        return;
+                    await this.actor.deleteEmbeddedDocuments('Item', [row]);
+                });
+            }
             if (kind === 'open-item' && row) {
                 if (!this.isArmamentEditing) return;
                 const item = this.actor.items.get(row);
