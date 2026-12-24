@@ -124,7 +124,7 @@ function getLoadContext(ship: ShipState) {
     return {
         ...load,
         totalKg: formatKg(load.total),
-        capacity: ship.capacityKg ? formatKg(ship.capacityKg) : '—',
+        capacity: ship.capacityKg ? formatKg(ship.capacityKg) : 'â€”',
     };
 }
 
@@ -571,7 +571,7 @@ export function registerShipSheet(): void {
                                     reassign: 'Reassign Crew',
                                 })[action],
                         )
-                        .join(' · '),
+                        .join(' Â· '),
                     armament: getArmamentGroups(ship.components).map(
                         ({ group, weapons }) => ({
                             ...group,
@@ -801,7 +801,7 @@ export function registerShipSheet(): void {
 
         #importWeapon(groupId?: string, uuid?: string) {
             if (!this.isArmamentEditing) return;
-            return this.#save(async () => {
+            return this.#withShipUpdate(async () => {
                 const source = uuid
                     ? await foundry.utils.fromUuid(uuid)
                     : await chooseWeapon(this);
@@ -810,16 +810,29 @@ export function registerShipSheet(): void {
                     !(source instanceof foundry.documents.Item) ||
                     source.type !== SHIP_WEAPON_TYPE
                 )
-                    return null;
+                    return;
+                const revisions = { ...getShipState(this.actor).revisions };
                 const received = await receiveWeapon(this.actor, this, source);
-                return (
-                    received &&
-                    mountWeapon(
-                        getShipState(this.actor),
-                        getOwnedWeapon(received),
-                        groupId,
-                    )
+                // Creating an embedded Item can rerender the sheet before the
+                // promise resolves. A connected sheet can still be rendering.
+                if (
+                    !received ||
+                    !this.element?.isConnected ||
+                    !this.isArmamentEditing
+                )
+                    return;
+                const change = mountWeapon(
+                    getShipState(this.actor),
+                    getOwnedWeapon(received),
+                    groupId,
                 );
+                if (change)
+                    await commitShipChange(
+                        this.actor,
+                        revisions,
+                        change,
+                        foundry.utils.randomID(),
+                    );
             });
         }
 
@@ -920,7 +933,7 @@ export function registerShipSheet(): void {
                             scope: 'ship',
                             watched: ['ship'],
                             summary: `Updated ${row.name} HP`,
-                            detail: `${row.hp} → ${hp} / ${row.maxHp} HP`,
+                            detail: `${row.hp} â†’ ${hp} / ${row.maxHp} HP`,
                             update: {
                                 'system.components': ship.components.map(
                                     (component) =>
