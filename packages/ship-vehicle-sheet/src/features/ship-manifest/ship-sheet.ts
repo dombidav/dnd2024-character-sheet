@@ -773,16 +773,46 @@ export function registerShipSheet(): void {
                 const panel =
                     element.querySelector<HTMLElement>('.ship-armament');
                 if (panel)
-                    attachArmamentDrag(panel, (weaponId, groupId) => {
-                        if (!this.#isEditing || !game.user.isGM) return;
-                        void this.#save(async () =>
-                            changeWeaponGroup(
-                                getShipState(this.actor),
-                                weaponId,
-                                groupId,
-                            ),
-                        );
-                    });
+                    attachArmamentDrag(
+                        panel,
+                        (weaponId, groupId) => {
+                            if (!this.#isEditing || !game.user.isGM) return;
+                            void this.#save(async () =>
+                                changeWeaponGroup(
+                                    getShipState(this.actor),
+                                    weaponId,
+                                    groupId,
+                                ),
+                            );
+                        },
+                        (uuid, groupId) => {
+                            if (!this.isArmamentEditing) return;
+                            void this.#save(async () => {
+                                const source =
+                                    await foundry.utils.fromUuid(uuid);
+                                if (
+                                    !(
+                                        source instanceof foundry.documents.Item
+                                    ) ||
+                                    source.type !== SHIP_WEAPON_TYPE
+                                )
+                                    return null;
+                                const received = await receiveWeapon(
+                                    this.actor,
+                                    this,
+                                    source,
+                                );
+                                return (
+                                    received &&
+                                    mountWeapon(
+                                        getShipState(this.actor),
+                                        getOwnedWeapon(received),
+                                        groupId,
+                                    )
+                                );
+                            });
+                        },
+                    );
             }
             if (this.#view !== 'overview') return;
             const panel = element.querySelector<HTMLElement>('.ship-condition');
@@ -812,40 +842,13 @@ export function registerShipSheet(): void {
 
         // boolean-name-exempt: Foundry ActorSheetV2 drag-and-drop override.
         protected override _canDragDrop(): boolean {
-            return this.isArmamentEditing;
+            // The Armament panel owns drops and filters them before any document is created.
+            return false;
         }
 
         // boolean-name-exempt: Foundry ActorSheetV2 drag-and-drop override.
         protected override _canDragStart(): boolean {
             return this.isArmamentEditing;
-        }
-
-        protected override async _onDropItem(
-            event: DragEvent,
-            source: foundry.documents.Item,
-        ): Promise<foundry.documents.Item | null> {
-            const target = event.target as HTMLElement | null;
-            if (
-                !this.isArmamentEditing ||
-                source.type !== SHIP_WEAPON_TYPE ||
-                !target?.closest('.ship-armament')
-            )
-                return null;
-            const groupId = target.closest<HTMLElement>('[data-weapon-group]')
-                ?.dataset.weaponGroup;
-            let received: foundry.documents.Item | null = null;
-            await this.#save(async () => {
-                received = await receiveWeapon(this.actor, this, source);
-                return (
-                    received &&
-                    mountWeapon(
-                        getShipState(this.actor),
-                        getOwnedWeapon(received),
-                        groupId,
-                    )
-                );
-            });
-            return received;
         }
 
         get #canEditShip(): boolean {

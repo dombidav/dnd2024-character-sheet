@@ -1,6 +1,7 @@
 export function attachArmamentDrag(
     panel: HTMLElement,
     move: (weaponId: string, groupId: string) => void,
+    receive: (uuid: string, groupId?: string) => void,
 ): void {
     let dragged: string | undefined;
     panel.addEventListener('dragstart', (event) => {
@@ -14,21 +15,31 @@ export function attachArmamentDrag(
     });
     panel.addEventListener('dragover', (event) => {
         const target = event.target as HTMLElement | null;
-        if (
-            !dragged ||
-            !target?.closest('[data-weapon-group]') ||
-            !event.dataTransfer
-        )
-            return;
+        if (!event.dataTransfer) return;
+        if (dragged) {
+            if (!target?.closest('[data-weapon-group]')) return;
+            event.dataTransfer.dropEffect = 'move';
+        } else if (!event.dataTransfer.types.includes('text/plain')) return;
         event.preventDefault();
         event.stopPropagation();
-        event.dataTransfer.dropEffect = 'move';
     });
     panel.addEventListener('drop', (event) => {
         const target = event.target as HTMLElement | null;
         const groupId = target?.closest<HTMLElement>('[data-weapon-group]')
             ?.dataset.weaponGroup;
-        if (!dragged || !groupId) return;
+        if (!dragged) {
+            if (!event.dataTransfer) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const data =
+                foundry.applications.ux.TextEditor.implementation.getDragEventData(
+                    event,
+                );
+            if (data.type === 'Item' && typeof data.uuid === 'string')
+                receive(data.uuid, groupId);
+            return;
+        }
+        if (!groupId) return;
         event.preventDefault();
         event.stopPropagation();
         const weaponId = dragged;

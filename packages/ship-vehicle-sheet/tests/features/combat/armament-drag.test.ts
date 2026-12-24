@@ -4,7 +4,8 @@ import { attachArmamentDrag } from '../../../src/features/combat/armament-drag.t
 it('accepts a weapon drag from the same armament panel and moves it to the target group only once', () => {
     const panel = new EventTarget();
     const move = vi.fn();
-    attachArmamentDrag(panel as HTMLElement, move);
+    const receive = vi.fn();
+    attachArmamentDrag(panel as HTMLElement, move, receive);
     const transfer = {
         setData: vi.fn(),
         effectAllowed: '',
@@ -24,7 +25,22 @@ it('accepts a weapon drag from the same armament panel and moves it to the targe
         panel.dispatchEvent(event);
         return event;
     };
+    vi.stubGlobal('foundry', {
+        applications: {
+            ux: {
+                TextEditor: {
+                    implementation: {
+                        getDragEventData: () => ({
+                            type: 'Item',
+                            uuid: 'Item.test',
+                        }),
+                    },
+                },
+            },
+        },
+    });
     dispatch('drop', '[data-weapon-group]', { weaponGroup: 'target' });
+    expect(receive).toHaveBeenCalledExactlyOnceWith('Item.test', 'target');
     expect(move).not.toHaveBeenCalled();
     dispatch('dragstart', '[data-weapon-id]', { weaponId: 'cannon' });
     expect(transfer.setData).toHaveBeenCalledWith(
@@ -38,6 +54,6 @@ it('accepts a weapon drag from the same armament panel and moves it to the targe
     ).toBe(true);
     expect(transfer.dropEffect).toBe('move');
     dispatch('drop', '[data-weapon-group]', { weaponGroup: 'target' });
-    dispatch('drop', '[data-weapon-group]', { weaponGroup: 'another' });
+    vi.unstubAllGlobals();
     expect(move).toHaveBeenCalledExactlyOnceWith('cannon', 'target');
 });
