@@ -11,6 +11,7 @@ import { changeWeaponGroup } from '../combat/armament-groups.ts';
 import { attachArmamentDrag } from '../combat/armament-drag.ts';
 import {
     getStoredWeapons,
+    chooseWeapon,
     mountWeapon,
     receiveWeapon,
     unmountWeapon,
@@ -786,31 +787,7 @@ export function registerShipSheet(): void {
                             );
                         },
                         (uuid, groupId) => {
-                            if (!this.isArmamentEditing) return;
-                            void this.#save(async () => {
-                                const source =
-                                    await foundry.utils.fromUuid(uuid);
-                                if (
-                                    !(
-                                        source instanceof foundry.documents.Item
-                                    ) ||
-                                    source.type !== SHIP_WEAPON_TYPE
-                                )
-                                    return null;
-                                const received = await receiveWeapon(
-                                    this.actor,
-                                    this,
-                                    source,
-                                );
-                                return (
-                                    received &&
-                                    mountWeapon(
-                                        getShipState(this.actor),
-                                        getOwnedWeapon(received),
-                                        groupId,
-                                    )
-                                );
-                            });
+                            void this.#importWeapon(groupId, uuid);
                         },
                     );
             }
@@ -820,6 +797,30 @@ export function registerShipSheet(): void {
                 attachShipHpInput(panel, (input, component, value) =>
                     this.#queueHp(input, component, value),
                 );
+        }
+
+        #importWeapon(groupId?: string, uuid?: string) {
+            if (!this.isArmamentEditing) return;
+            return this.#save(async () => {
+                const source = uuid
+                    ? await foundry.utils.fromUuid(uuid)
+                    : await chooseWeapon(this);
+                if (
+                    !this.isArmamentEditing ||
+                    !(source instanceof foundry.documents.Item) ||
+                    source.type !== SHIP_WEAPON_TYPE
+                )
+                    return null;
+                const received = await receiveWeapon(this.actor, this, source);
+                return (
+                    received &&
+                    mountWeapon(
+                        getShipState(this.actor),
+                        getOwnedWeapon(received),
+                        groupId,
+                    )
+                );
+            });
         }
 
         get #darkTheme(): boolean {
@@ -1029,6 +1030,7 @@ export function registerShipSheet(): void {
             target: HTMLElement,
         ) {
             const { kind, row } = target.dataset;
+            if (kind === 'catalog' && row) return this.#importWeapon(row);
             if (kind === 'open-item' && row) {
                 if (!this.isArmamentEditing) return;
                 const item = this.actor.items.get(row);

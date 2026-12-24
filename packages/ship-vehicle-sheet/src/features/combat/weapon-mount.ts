@@ -1,4 +1,4 @@
-import { confirmLoadChange } from '../ship-manifest/ship-editor.ts';
+import { ask, confirmLoadChange } from '../ship-manifest/ship-editor.ts';
 import { getShipState } from '../ship-manifest/ship-model.ts';
 import {
     type ShipApplication,
@@ -165,4 +165,30 @@ export async function receiveWeapon(
     if (!(item instanceof foundry.documents.Item))
         throw new Error('The weapon item could not be created.');
     return item;
+}
+
+export async function chooseWeapon(host: ShipApplication) {
+    const pack = game.packs.get('world.ship-weapon-compendium');
+    if (!pack || pack.documentName !== 'Item')
+        throw new Error('Ship Weapon Compendium is unavailable.');
+    const index = await pack.getIndex();
+    const choices = [...index.values()]
+        .filter((entry) => entry.type === SHIP_WEAPON_TYPE)
+        .map((entry) => ({
+            value: entry._id,
+            label: entry.name ?? 'Ship Weapon',
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+    if (!choices.length) throw new Error('No ship weapons in the compendium.');
+    const result = await ask(host, 'Ship Weapon Compendium', [
+        {
+            kind: 'select',
+            name: 'weapon',
+            label: 'Weapon',
+            value: choices[0]?.value ?? '',
+            choices,
+        },
+    ]);
+    const id = result?.get('weapon');
+    return typeof id === 'string' ? pack.getDocument(id) : null;
 }

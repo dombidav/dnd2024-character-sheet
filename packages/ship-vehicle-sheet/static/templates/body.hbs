@@ -335,6 +335,7 @@
             <div class="ship-heading">
                 <div><h4>{{name}}</h4><small>{{hp}} / {{maxHp}} HP · AC {{ac}} · DT {{dt}} · {{#if station}}{{station}}{{else}}No station{{/if}}</small></div>
                 {{#if @root.canManageArmament}}<div class="ship-row-actions">
+                    <button type="button" data-action="shipCombat" data-kind="catalog" data-row="{{id}}" aria-label="Mount from compendium in {{name}}">Mount from compendium</button>
                     <button type="button" data-action="shipCombat" data-kind="group-edit" data-row="{{id}}" aria-label="Edit {{name}}">Edit</button>
                     {{#if isEmpty}}<button type="button" data-action="shipCombat" data-kind="group-remove" data-row="{{id}}" aria-label="Remove {{name}}">Remove</button>{{/if}}
                 </div>{{/if}}
