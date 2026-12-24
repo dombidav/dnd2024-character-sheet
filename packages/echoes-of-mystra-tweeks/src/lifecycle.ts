@@ -14,8 +14,11 @@ import {
     loadElevationSetting,
 } from './features/elevation-labels/elevation.ts';
 
+import { registerItemTheme } from './features/sheet-theme/item-theme.ts';
+
 export function onInit(): void {
     if (game.system.id !== 'dnd5e') return;
+    registerItemTheme();
     registerResolutionNotifications();
     registerTokenizerFolders();
     registerSettings();

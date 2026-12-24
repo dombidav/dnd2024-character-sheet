@@ -31,7 +31,7 @@ describe('module lifecycle', () => {
             'theme',
             expect.objectContaining({
                 scope: 'client',
-                default: 'paper',
+                default: 'dark',
                 choices: { paper: 'Parchment', dark: 'Dark' },
             }),
         );

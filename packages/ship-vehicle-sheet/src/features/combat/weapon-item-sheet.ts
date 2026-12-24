@@ -1,3 +1,4 @@
+import { type ApplicationRenderContext } from '@client/applications/_types.mjs';
 import { type DocumentSheetRenderOptions } from '@client/applications/api/document-sheet.mjs';
 import { type default as FormDataExtended } from '@client/applications/ux/form-data-extended.mjs';
 import { MODULE_ID } from '../../module-id.ts';
@@ -23,6 +24,19 @@ export function registerShipWeaponSheet(): void {
                 template: `modules/${MODULE_ID}/templates/weapon-item.hbs`,
             },
         };
+
+        protected override async _onRender(
+            context: ApplicationRenderContext,
+            options: DocumentSheetRenderOptions,
+        ) {
+            await super._onRender(context, options);
+            this.element.classList.toggle(
+                'ship-manifest-dark',
+                foundry.applications.apps.DocumentSheetConfig.getSheetThemeForDocument(
+                    this.item,
+                ) !== 'light',
+            );
+        }
 
         get #canEditWeapon(): boolean {
             if (!this.isEditable || !game.user.isGM) return false;

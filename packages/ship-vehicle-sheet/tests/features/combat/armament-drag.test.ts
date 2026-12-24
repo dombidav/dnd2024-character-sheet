@@ -1,11 +1,15 @@
 import { expect, it, vi } from 'vitest';
 import { attachArmamentDrag } from '../../../src/features/combat/armament-drag.ts';
 
-it('accepts a weapon drag from the same armament panel and moves it to the target group only once', () => {
+function makePanel(isCargo = false) {
     const panel = new EventTarget();
     const move = vi.fn();
     const receive = vi.fn();
-    attachArmamentDrag(panel as HTMLElement, move, receive);
+    attachArmamentDrag(
+        panel as HTMLElement,
+        isCargo ? undefined : move,
+        receive,
+    );
     const transfer = {
         setData: vi.fn(),
         effectAllowed: '',
@@ -39,6 +43,23 @@ it('accepts a weapon drag from the same armament panel and moves it to the targe
             },
         },
     });
+    return { dispatch, move, receive, transfer };
+}
+
+it('receives a compendium weapon on cargo without a mount target', () => {
+    const { dispatch, move, receive } = makePanel(true);
+    expect(dispatch('dragover', '.ship-body', {}).defaultPrevented).toBe(true);
+    dispatch('drop', '.ship-body', {});
+    vi.unstubAllGlobals();
+    expect(receive).toHaveBeenCalledExactlyOnceWith(
+        'Compendium.world.ship-weapon-compendium.Item.test',
+        undefined,
+    );
+    expect(move).not.toHaveBeenCalled();
+});
+
+it('accepts a weapon drag from the same armament panel and moves it to the target group only once', () => {
+    const { dispatch, move, receive, transfer } = makePanel();
     for (const type of ['dragenter', 'dragover']) {
         expect(
             dispatch(type, '[data-weapon-group]', { weaponGroup: 'target' })

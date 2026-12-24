@@ -186,6 +186,7 @@
         <div class="ship-heading"><h3>Manifest</h3>
             {{#if canEditShip}}<button type="button" data-action="shipEdit" data-section="cargo">Add cargo</button>{{/if}}
         </div>
+        {{#if canStoreWeapons}}<p class="ship-muted">Drop a Ship Weapon from a compendium here to store it.</p>{{/if}}
         <div class="ship-filters">
             <input type="search" name="cargo-text" value="{{cargoFilter.text}}" placeholder="Search cargo" aria-label="Search cargo">
             <select name="cargo-category" aria-label="Cargo category">

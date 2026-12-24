@@ -196,7 +196,7 @@ export function registerShipSheet(): void {
 
         #view: ShipView = 'overview';
         #isEditing = false;
-        #armamentPanel?: HTMLElement;
+        #weaponDropPanel?: HTMLElement;
         #isDark: boolean | undefined;
         #isBusy = false;
         #pendingHp: Promise<void> | undefined;
@@ -376,6 +376,7 @@ export function registerShipSheet(): void {
                     hasLoadBar: ship.capacityKg > 0,
                     hasSinkingFlood: ship.floodingLevel > 4,
                     isCargo: true,
+                    canStoreWeapons: this.#canReceiveWeapon,
                     cargoFilter: this.#cargoFilter,
                     categories: CARGO_CATEGORIES.map((value) => ({
                         value,
@@ -735,22 +736,26 @@ export function registerShipSheet(): void {
                 this.#darkTheme,
             );
             if (this.#canReceiveWeapon) {
-                const panel =
-                    this.element.querySelector<HTMLElement>('.ship-armament');
-                if (panel && panel !== this.#armamentPanel) {
-                    this.#armamentPanel = panel;
+                const panel = this.element.querySelector<HTMLElement>(
+                    this.#view === 'cargo' ? '.ship-body' : '.ship-armament',
+                );
+                if (panel && panel !== this.#weaponDropPanel) {
+                    this.#weaponDropPanel = panel;
                     attachArmamentDrag(
                         panel,
-                        (weaponId, groupId) => {
-                            if (!this.#isEditing || !game.user.isGM) return;
-                            void this.#save(async () =>
-                                changeWeaponGroup(
-                                    getShipState(this.actor),
-                                    weaponId,
-                                    groupId,
-                                ),
-                            );
-                        },
+                        this.#view === 'cargo'
+                            ? undefined
+                            : (weaponId, groupId) => {
+                                  if (!this.#isEditing || !game.user.isGM)
+                                      return;
+                                  void this.#save(async () =>
+                                      changeWeaponGroup(
+                                          getShipState(this.actor),
+                                          weaponId,
+                                          groupId,
+                                      ),
+                                  );
+                              },
                         (uuid, groupId) => {
                             void this.#importWeapon(groupId, uuid);
                         },
@@ -775,7 +780,7 @@ export function registerShipSheet(): void {
         }
 
         protected override _onClose(options: ApplicationClosingOptions): void {
-            this.#armamentPanel = undefined;
+            this.#weaponDropPanel = undefined;
             this.#stopMobileRotation?.();
             this.#stopMobileRotation = undefined;
             this.#stopRationUpdates();
@@ -805,13 +810,16 @@ export function registerShipSheet(): void {
 
         get #canReceiveWeapon(): boolean {
             return (
-                this.#canEditShip && game.user.isGM && this.#view === 'combat'
+                this.#canEditShip &&
+                game.user.isGM &&
+                (this.#view === 'combat' || this.#view === 'cargo')
             );
         }
 
         #importWeapon(groupId?: string, uuid?: string) {
             if (!this.#canReceiveWeapon || (!uuid && !this.#isEditing)) return;
             return this.#withShipUpdate(async () => {
+                const isCargo = this.#view === 'cargo';
                 const source = uuid
                     ? await foundry.utils.fromUuid(uuid)
                     : await chooseWeapon(this);
@@ -819,9 +827,14 @@ export function registerShipSheet(): void {
                     !this.#canReceiveWeapon ||
                     !(source instanceof foundry.documents.Item) ||
                     source.type !== SHIP_WEAPON_TYPE ||
-                    (!this.#isEditing && !source.pack)
+                    ((isCargo || !this.#isEditing) && !source.pack)
                 )
                     return;
+                if (isCargo) {
+                    if (this.#view === 'cargo')
+                        await receiveWeapon(this.actor, this, source);
+                    return;
+                }
                 const revisions = { ...getShipState(this.actor).revisions };
                 const received = await receiveWeapon(this.actor, this, source);
                 // Creating an embedded Item can rerender the sheet before the
@@ -829,7 +842,8 @@ export function registerShipSheet(): void {
                 if (
                     !received ||
                     !this.element?.isConnected ||
-                    !this.#canReceiveWeapon
+                    !this.#canReceiveWeapon ||
+                    this.#view !== 'combat'
                 )
                     return;
                 const change = mountWeapon(
@@ -852,7 +866,7 @@ export function registerShipSheet(): void {
                 this.#isDark ??
                 foundry.applications.apps.DocumentSheetConfig.getSheetThemeForDocument(
                     this.actor,
-                ) === 'dark'
+                ) !== 'light'
             );
         }
 

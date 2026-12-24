@@ -8,7 +8,7 @@ export const settings = SettingsUtils.create(MODULE_ID, {
     theme: {
         name: 'Paper Character Sheet theme',
         scope: 'client',
-        default: 'paper',
+        default: 'dark',
         choices: {
             paper: 'Parchment',
             dark: 'Dark',
