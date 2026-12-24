@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
     "release:package": "tsx scripts/package-release/package-release.ts",
+    "sqyre:prepare": "tsx scripts/sqyre-prepare/sqyre-prepare.ts",
     "release:patch": "tsx scripts/release/release.ts patch",
     "release:minor": "tsx scripts/release/release.ts minor",
     "release:major": "tsx scripts/release/release.ts major",

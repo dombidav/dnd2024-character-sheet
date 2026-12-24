@@ -107,6 +107,14 @@ Use `patch` for Ship and Tweaks, and `patch` or `minor` for Paper. Every new loc
 
 The archive helper rejects symlinks, hidden/development files, TypeScript source, tests, source maps, dependency directories, and tool configs. It requires the manifest's declared script entry, refuses overwriting an archive, and removes incomplete writes. Git ignores ZIPs; `releases/.gitkeep` retains the directory.
 
+### Manual Sqyre upload
+
+Run `npm run sqyre:prepare -- echoes-of-mystra-tweeks` from the repository root. This checks the existing ZIP against the current module version, prints its absolute path and copies it to the Windows clipboard. For a retry of an older ZIP, append the exact version, such as `0.0.11`.
+
+For Echoes of Mystra, use the [game page](https://www.sqyre.app/games/echoes-of-mystra-6e06fb28) and [module set 14](https://www.sqyre.app/assets/modules?moduleSet=14). Stop the game if the license is busy. Once the module page is ready, select **Choose File**, paste the path into the file name field and click **Upload**. Verify the installed version before restarting the game.
+
+The [Sqyre terms](https://www.sqyre.app/terms-and-conditions#prohibited-activities) restrict automated access. Keep the browser steps manual.
+
 ## Hosted update URLs
 
 Ordinary builds omit update URLs unless both variables are supplied:
